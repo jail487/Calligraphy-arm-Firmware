@@ -1,0 +1,13 @@
+row,side,preload_deg,endpoint_left_px,endpoint_right_px,span_px,approx_span_mm,touches_roi_edge,depth_mm,caution
+1,left,0,95,296,201,15.52,False,1,"Approximate; grid identified visually, perspective and threshold unvalidated; includes ink heads/tails."
+2,left,2,48,303,255,19.39,False,1,"Approximate; grid identified visually, perspective and threshold unvalidated; includes ink heads/tails."
+3,left,0,72,308,236,17.68,False,1,"Approximate; grid identified visually, perspective and threshold unvalidated; includes ink heads/tails."
+4,left,2,41,313,272,20.05,False,1,"Approximate; grid identified visually, perspective and threshold unvalidated; includes ink heads/tails."
+5,left,0,64,317,253,18.36,False,1,"Approximate; grid identified visually, perspective and threshold unvalidated; includes ink heads/tails."
+6,left,2,35,320,285,20.34,True,1,"Approximate; grid identified visually, perspective and threshold unvalidated; includes ink heads/tails."
+1,right,0,754,938,184,14.26,False,1,"Approximate; grid identified visually, perspective and threshold unvalidated; includes ink heads/tails."
+2,right,2,754,980,226,17.26,False,1,"Approximate; grid identified visually, perspective and threshold unvalidated; includes ink heads/tails."
+3,right,0,757,950,193,14.52,False,1,"Approximate; grid identified visually, perspective and threshold unvalidated; includes ink heads/tails."
+4,right,2,757,977,220,16.29,False,1,"Approximate; grid identified visually, perspective and threshold unvalidated; includes ink heads/tails."
+5,right,0,762,964,202,14.73,False,1,"Approximate; grid identified visually, perspective and threshold unvalidated; includes ink heads/tails."
+6,right,2,771,989,218,15.64,False,1,"Approximate; grid identified visually, perspective and threshold unvalidated; includes ink heads/tails."

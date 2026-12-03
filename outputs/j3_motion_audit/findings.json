@@ -1,0 +1,24 @@
+{
+  "hardware_motion_performed": false,
+  "firmware_modified_or_flashed": false,
+  "confirmed_code_issue": "Joint-space float PID RPM is cast to int32_t before Motor_SetSpeed; abs(RPM)<1 becomes zero PWM. 1 joint RPM=6 deg/s.",
+  "offline_driver_probe": "Compiled actual nidec_motor_driver.c with HOST_TEST mocked HAL; +/-0.9 and +/-0.1 stop PWM, +/-1.1 produce +/-1 RPM output.",
+  "observations": [
+    "V0 first run maximum adjacent J3 target step 0.006706 degrees at 100Hz. No large target-angle jump found.",
+    "First run J3 feedback changes about 0.537 degrees in 22ms in one interval; J2 also changes in the same period.",
+    "Second V0 run maximum measured adjacent J3 change about 0.071 degrees in roughly 31ms; does not exhibit the same first-run jump.",
+    "Both planned Cartesian trajectories stay within nominal X=-40..40 and Y=160..240 mm, using the current model.",
+    "PWM telemetry estimates frequency from float PID demand, whereas actual driver uses truncated integer. A nonzero logged PWM estimate does not prove pulses existed."
+  ],
+  "not_proven": [
+    "Exact motor-power-off time is not measured. Stationary feedback cannot be assigned to an autonomous stall without that boundary.",
+    "Truncation does not by itself explain why feedback can remain stationary when abs(PID RPM) is already greater than one.",
+    "Current logs cannot distinguish drive electronics, actual pulse waveform, encoder corruption, mechanical resistance or power interruption conclusively.",
+    "No source-code identity to the flashed binary was independently verified in this audit."
+  ],
+  "next_steps": [
+    "Correct fractional joint-speed resolution and post-gate telemetry in source, add host tests before any firmware deployment.",
+    "Add a power-off/STOP timestamp and targeted short unloaded J3 test with strict speed/error limits only after physical setup is confirmed.",
+    "If symptoms persist, observe actual PWM and encoder signals; logged estimates alone cannot verify hardware output."
+  ]
+}

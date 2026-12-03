@@ -40,6 +40,8 @@ extern const float homing_max_travel_deg;
 // API 宣告
 // ==========================================================
 void Robot_HandleHomeSwitch(uint16_t gpio_pin);
+void Robot_ProcessRuntimeHomeSwitches(void);
+bool Robot_IsHomeDirectionBlocked(uint8_t axis);
 bool Robot_IsHomingActive(void);
 bool Robot_IsHomingDone(void);
 void Robot_HomingStart(void);

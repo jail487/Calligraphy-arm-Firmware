@@ -3,7 +3,7 @@
 
 #include <stdint.h>
 #include <stdbool.h>
-#include "robot_config.h" // For BRINGUP_MAX_MOTOR_RPM (joint-space RPM cap)
+#include "robot_config.h" // Per-axis output-shaft RPM caps
 
 #ifdef __cplusplus
 extern "C" {
@@ -33,8 +33,7 @@ typedef struct {
 //   Motor_SetSpeed() receives the same joint RPM and applies gear ratio
 //   internally exactly once via Joint_RPM_To_Command_Freq_Hz().
 //
-// Cap: BRINGUP_MAX_MOTOR_RPM (robot_config.h) is the bringup ceiling in
-//   joint RPM, consistent with the host safety_validator bringup_motor_rpm_max.
+// Cap: motor-shaft rating divided by the selected axis gear ratio, in joint RPM.
 static inline bool Robot_TestMode_BuildCommand(bool enable,
                                                uint8_t selected_axis,
                                                int32_t requested_rpm,
@@ -53,10 +52,9 @@ static inline bool Robot_TestMode_BuildCommand(bool enable,
         return false;
     }
 
-    // Clamp to the bringup joint-RPM ceiling.  Using BRINGUP_MAX_MOTOR_RPM
-    // keeps the MCU cap consistent with the host validator (bringup_motor_rpm_max)
-    // and avoids silently truncating valid commands at the old legacy ±100 cap.
-    const int32_t rpm_cap = (int32_t)BRINGUP_MAX_MOTOR_RPM;
+    // The command is integer joint RPM, so truncate the physical cap toward zero.
+    const float joint_caps[3] = {JOINT_MAX_RPM_AXIS1, JOINT_MAX_RPM_AXIS2, JOINT_MAX_RPM_AXIS3};
+    const int32_t rpm_cap = (int32_t)joint_caps[selected_axis];
     if (requested_rpm > rpm_cap) requested_rpm = rpm_cap;
     if (requested_rpm < -rpm_cap) requested_rpm = -rpm_cap;
     out->rpm[selected_axis] = requested_rpm;

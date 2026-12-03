@@ -18,6 +18,13 @@ import threading
 import subprocess
 import signal
 
+# Ensure unbuffered / line-buffered output on Windows
+try:
+    sys.stdout.reconfigure(line_buffering=True)
+    sys.stderr.reconfigure(line_buffering=True)
+except Exception:
+    pass
+
 try:
     import serial
     import serial.tools.list_ports
@@ -105,7 +112,9 @@ class VcpTcpBridge:
                     parity=serial.PARITY_NONE,
                     stopbits=serial.STOPBITS_ONE,
                     timeout=0.002,
-                    write_timeout=1.0
+                    write_timeout=None,
+                    rtscts=False,
+                    dsrdtr=False
                 )
                 self.active_com_port = port_to_open
                 print(f"[BRIDGE] Serial port {port_to_open} opened successfully.")
@@ -135,13 +144,21 @@ class VcpTcpBridge:
         """Forward bytes from Serial -> TCP socket with zero Nagle delay."""
         while self.running and self.client_sock and self.ser and self.ser.is_open:
             try:
+                t0 = time.monotonic()
                 in_waiting = self.ser.in_waiting
                 if in_waiting > 0:
                     data = self.ser.read(min(in_waiting, 4096))
                 else:
                     data = self.ser.read(1)
+                t_read = time.monotonic() - t0
+                if t_read > 0.05:
+                    print(f"[BRIDGE STALL] Serial read took {t_read*1000:.1f} ms ({len(data)} B)", file=sys.stderr)
                 if data and self.client_sock:
+                    t1 = time.monotonic()
                     self.client_sock.sendall(data)
+                    t_send = time.monotonic() - t1
+                    if t_send > 0.05:
+                        print(f"[BRIDGE STALL] TCP sendall took {t_send*1000:.1f} ms ({len(data)} B)", file=sys.stderr)
             except (socket.timeout, serial.SerialTimeoutException):
                 continue
             except (socket.error, serial.SerialException) as e:
@@ -150,16 +167,27 @@ class VcpTcpBridge:
                 break
 
     def _tcp_to_serial_loop(self):
-        """Forward bytes from TCP socket -> Serial with immediate flush."""
+        """Forward bytes from TCP socket -> Serial without blocking FlushFileBuffers."""
         while self.running and self.client_sock and self.ser and self.ser.is_open:
             try:
                 data = self.client_sock.recv(4096)
                 if not data:
                     print("[BRIDGE] Client disconnected.", file=sys.stderr)
                     break
+                t0 = time.monotonic()
                 self.ser.write(data)
-                self.ser.flush()
+                t_write = time.monotonic() - t0
+                if t_write > 0.05:
+                    print(f"[BRIDGE STALL] Serial write took {t_write*1000:.1f} ms ({len(data)} B)", file=sys.stderr)
             except socket.timeout:
+                continue
+            except serial.SerialTimeoutException:
+                if self.running:
+                    print("[BRIDGE WARNING] Serial write timeout; resetting output buffer...", file=sys.stderr)
+                try:
+                    self.ser.reset_output_buffer()
+                except Exception:
+                    break
                 continue
             except (socket.error, serial.SerialException) as e:
                 if self.running:
@@ -218,6 +246,22 @@ class VcpTcpBridge:
                     except Exception:
                         pass
                     self.client_sock = None
+
+                if not self.ser or not self.ser.is_open:
+                    self.open_serial()
+                else:
+                    try:
+                        self.ser.reset_input_buffer()
+                        self.ser.reset_output_buffer()
+                    except Exception:
+                        try:
+                            self.ser.close()
+                        except Exception:
+                            pass
+                        self.open_serial()
+
+                # Automatically bounce micro-ROS container so socat re-creates /dev/ttySTM32
+                restart_docker_agent()
 
             except KeyboardInterrupt:
                 print("\n[BRIDGE] Shutdown requested.")

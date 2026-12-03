@@ -3,6 +3,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include "motor_parameters.h"
 #ifndef HOST_TEST
 #include "main.h"
 #endif
@@ -16,27 +17,27 @@
 #define HOME_SWITCH_PORT  GPIOA
 
 // User-confirmed software limits matching the current mechanical envelope.
-// Joint 1 cannot exceed 111.0 deg (Home Reset angle is the mechanical upper limit)
+// Joint 1 cannot exceed 135.0 deg (Home Reset angle is the mechanical upper limit)
 #define JOINT1_MIN_DEG 0.0f
-#define JOINT1_MAX_DEG 111.0f
-// Joint 2 cannot exceed 180.0 deg (Home Reset angle is the mechanical upper limit)
-#define JOINT2_MIN_DEG 105.0f
-#define JOINT2_MAX_DEG 180.0f
-#define JOINT3_MIN_DEG 0.0f
-#define JOINT3_MAX_DEG 90.0f
+#define JOINT1_MAX_DEG 135.0f
+// Joint 2 cannot exceed 190.0 deg (Home Reset angle is the mechanical upper limit)
+#define JOINT2_MIN_DEG 80.0f
+#define JOINT2_MAX_DEG 190.0f
+#define JOINT3_MIN_DEG 45.0f
+#define JOINT3_MAX_DEG 225.0f
 
 // ==========================================================
 // 歸零微動開關與待命姿態 (Single Source of Truth)
 // ==========================================================
-// 微動開關觸發時的實體角度
-#define HOME_SWITCH_THETA1_DEG 111.0f
-#define HOME_SWITCH_THETA2_DEG 180.0f
-#define HOME_SWITCH_THETA3_DEG 90.0f
+// 微動開關觸發時的實體角度 (依據實測: M1回授66°時實體90° -> 歸零角135°, M2回授80°時實體90° -> 歸零角190°)
+#define HOME_SWITCH_THETA1_DEG 135.0f
+#define HOME_SWITCH_THETA2_DEG 190.0f
+#define HOME_SWITCH_THETA3_DEG 225.0f
 
 // 歸零完成後，各軸回退抵達的待命角度 (Standby Pose)
-#define HOME_STANDBY_THETA1_DEG 111.0f
-#define HOME_STANDBY_THETA2_DEG 180.0f
-#define HOME_STANDBY_THETA3_DEG 45.0f   // 底座預設回退至 45° 待命 (正前方對稱軸，書寫正方形中心正對向)
+#define HOME_STANDBY_THETA1_DEG 135.0f
+#define HOME_STANDBY_THETA2_DEG 190.0f
+#define HOME_STANDBY_THETA3_DEG 90.0f   // 底座期望待命位置；不代表已自動移動
 #define HOME_STANDBY_TOLERANCE_DEG 0.5f // 抵達待命角度之容許誤差 (deg)
 
 // ==========================================================
@@ -73,10 +74,9 @@ typedef enum {
 #endif
 
 // Strict, Planner-synchronized Joint PVA Dynamic Limits:
-// - Max Motor RPM Cap: 5000.0f (Motor physical spec rated max RPM before gearbox reduction).
-#define JOINT_PVA_MAX_VEL_RAD_S     4.593f // 5000 RPM / 114 * (2*pi/60)
+// Output-shaft speed is limited by the lowest axis motor rating / gear ratio.
+#define JOINT_PVA_MAX_VEL_RAD_S     (JOINT_MAX_RPM_ALL_AXES * 0.10471975512f)
 #define JOINT_PVA_MAX_ACCEL_RAD_S2  15.000f // Scaling acceleration limit accordingly
-#define BRINGUP_MAX_MOTOR_RPM       5000.0f
 
 #define DEG_TO_RAD_F 0.017453292519943295f
 #define RAD_TO_DEG_F 57.29577951308232f

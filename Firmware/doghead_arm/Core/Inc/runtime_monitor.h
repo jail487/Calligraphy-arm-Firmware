@@ -8,6 +8,14 @@ extern "C" {
 #include <stdint.h>
 #include <stdbool.h>
 
+// Unsigned subtraction remains valid over RTOS tick wrap. A late or repeated
+// wake means the fixed 1 ms control dt no longer represents elapsed time.
+static inline bool RuntimeMonitor_WakeIntervalInvalid(uint32_t previous_tick,
+                                                       uint32_t current_tick,
+                                                       uint32_t period_ticks) {
+    return period_ticks == 0U || (uint32_t)(current_tick - previous_tick) != period_ticks;
+}
+
 // 初始化 DWT (Data Watchpoint and Trace) Cycle Counter
 void RuntimeMonitor_Init(void);
 

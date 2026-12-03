@@ -1,0 +1,11 @@
+{
+  "source": "tmp\\rl_yong_s0_76513943.csv",
+  "source_sha256": "76513943291a27cea86cf5af0ea939c32df1ed3dcb2ef99fe0797ba97521fa6f",
+  "output_sha256": "323acc93987643d928c888c8f191ffac304bdce38d8217787b1f13b9365eb6bb",
+  "formula": "x=original_depth/9.651; depth=10*(x+x*(1-x))",
+  "range_mm": [
+    0,
+    10
+  ],
+  "note": "Experimental stronger boost than preceding alpha=0.5; preserves XY, pen order, original depth ordering; modifies proportional mapping, and other depth-related columns remain source metadata. No physical verification."
+}

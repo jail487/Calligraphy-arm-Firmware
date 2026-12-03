@@ -34,6 +34,7 @@
 #include "joint_units.h"
 #include "motor_parameters.h"
 #include "safety_manager.h"
+#include "session_guard.h"
 #include "test_scenarios.h"
 #include "mainpp.h"
 #include "robot_config.h"
@@ -163,36 +164,25 @@ static void sub_session_control_callback(const void * msgin) {
         return;
     }
 
-    if (g_boot_id == 0U) {
-        RobotInterface_RecordRejection(CMD_REJECT_INVALID_PROTOCOL);
+    if (!RobotSafety_CanArmSession()) {
+        RobotInterface_RecordRejection(CMD_REJECT_SESSION_MISMATCH);
         return;
     }
 
-    const uint32_t expected_boot_tag =
-        (g_boot_id & 0xFFFFU) << DOGHEAD_SESSION_BOOT_TAG_SHIFT;
-    const uint32_t session_epoch = msg->session_id & DOGHEAD_SESSION_EPOCH_MASK;
-    if (msg->protocol_version != DOGHEAD_PROTOCOL_VERSION ||
-        msg->session_id == 0U || session_epoch == 0U ||
-        (msg->session_id & DOGHEAD_SESSION_BOOT_TAG_MASK) != expected_boot_tag) {
-        RobotInterface_RecordRejection(CMD_REJECT_INVALID_PROTOCOL);
+    if (!Doghead_IsValidArmEpoch(g_boot_id, msg->protocol_version, DOGHEAD_PROTOCOL_VERSION,
+                                 msg->session_id, g_last_bound_session_id,
+                                 RobotInterface_GetSessionId())) {
+        RobotInterface_RecordRejection(CMD_REJECT_SESSION_MISMATCH);
         return;
-    }
-
-    if (g_last_bound_session_id != 0U && msg->session_id != g_last_bound_session_id) {
-        const uint32_t previous_epoch =
-            g_last_bound_session_id & DOGHEAD_SESSION_EPOCH_MASK;
-        const uint32_t epoch_delta = (session_epoch - previous_epoch) & DOGHEAD_SESSION_EPOCH_MASK;
-        if (epoch_delta == 0U || epoch_delta >= 0x8000U) {
-            RobotInterface_RecordRejection(CMD_REJECT_SESSION_MISMATCH);
-            return;
-        }
     }
 
     // A valid, newer boot-bound Arm epoch is the only way to bind commands
     // after transport reconnect or MCU reboot.
+    if (!RobotSafety_TryBindSession(msg->session_id)) {
+        RobotInterface_RecordRejection(CMD_REJECT_SESSION_MISMATCH);
+        return;
+    }
     g_last_bound_session_id = msg->session_id;
-    RobotInterface_SetSessionId(msg->session_id);
-    RobotSafety_ClearFault();
 }
 
 static void sub_joint_setpoint_callback(const void * msgin) {
@@ -200,11 +190,9 @@ static void sub_joint_setpoint_callback(const void * msgin) {
         (const doghead_interfaces__msg__McuJointSetpoint *)msgin;
     if (msg == NULL) return;
 
-    if (RobotInterface_GetSessionId() == 0U && msg->session_id != 0U) {
-        const uint32_t expected_boot_tag = (g_boot_id & 0xFFFFU) << DOGHEAD_SESSION_BOOT_TAG_SHIFT;
-        if ((msg->session_id & DOGHEAD_SESSION_BOOT_TAG_MASK) == expected_boot_tag) {
-            RobotInterface_SetSessionId(msg->session_id);
-        }
+    if (!RobotSafety_CanArmSession()) {
+        RobotInterface_RecordRejection(CMD_REJECT_SESSION_MISMATCH);
+        return;
     }
 
     RobotCommand_t cmd;
@@ -237,28 +225,16 @@ static void sub_motor_test_callback(const void * msgin) {
         return;
     }
 
-    // 遠端全自動硬體歸零觸發通道 (CMD_AXIS_SYSTEM_HOMING = 99)
-    if (msg->axis == CMD_AXIS_SYSTEM_HOMING) {
-        (void)RobotSafety_RequestHoming();
+    if (!RobotSafety_CanArmSession()) {
+        RobotInterface_RecordRejection(CMD_REJECT_SESSION_MISMATCH);
         return;
     }
 
-    // 線上動態 PID 與前饋調參通道:
-    // • axis 10~13: 設定 (Kp, Ki, Kd) (CMD_AXIS_PID_*)
-    // • axis 20~23: 設定 (Kv, Ka)     (CMD_AXIS_FEEDFORWARD_*)
-    if (msg->axis >= CMD_AXIS_PID_BASE && msg->axis < CMD_AXIS_FEEDFORWARD_BASE) {
-        Robot_SetPidGains(msg->axis, msg->target_motor_rpm, msg->requested_accel_rpm_s, msg->requested_jerk_rpm_s2, -1.0f, -1.0f);
+    // These legacy channels execute before session, TTL, and numeric checks.
+    // Keep them disabled until they have a validated, sequenced protocol.
+    if (msg->axis >= CMD_AXIS_PID_BASE) {
+        RobotInterface_RecordRejection(CMD_REJECT_MODE_DISABLED);
         return;
-    } else if (msg->axis >= CMD_AXIS_FEEDFORWARD_BASE && msg->axis < CMD_AXIS_SYSTEM_HOMING) {
-        Robot_SetPidGains(msg->axis - CMD_AXIS_PID_BASE, -1.0f, -1.0f, -1.0f, msg->target_motor_rpm, msg->requested_accel_rpm_s);
-        return;
-    }
-
-    if (RobotInterface_GetSessionId() == 0U && msg->session_id != 0U) {
-        const uint32_t expected_boot_tag = (g_boot_id & 0xFFFFU) << DOGHEAD_SESSION_BOOT_TAG_SHIFT;
-        if ((msg->session_id & DOGHEAD_SESSION_BOOT_TAG_MASK) == expected_boot_tag) {
-            RobotInterface_SetSessionId(msg->session_id);
-        }
     }
 
     RobotCommand_t cmd;

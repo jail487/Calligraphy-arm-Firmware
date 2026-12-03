@@ -1,0 +1,12 @@
+{
+  "source": "outputs\\brush_calibration_20261123\\yong_s0_depth_boost_0_5.csv",
+  "source_sha256": "066b34372b5cb1c57138b4921b644c6fa39aed82ac9587b3335200f691976561",
+  "output_sha256": "f2a35ca142a54f43bcc50c8295d8fed872a99389fd998027bf131d0c91db4bd5",
+  "formula": "depth_new=1.6*depth_boost_0_5",
+  "depth_range_mm": [
+    0,
+    8
+  ],
+  "xy_and_order": "unchanged",
+  "caution": "not validated on hardware; 6 mm previously tore paper; 10 cm base tip floor remains active"
+}

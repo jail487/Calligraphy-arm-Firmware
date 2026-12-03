@@ -10,7 +10,7 @@ def test_forward_and_inverse_kinematics_roundtrip():
         "q3_min": -math.pi, "q3_max": math.pi,
     })
 
-    # Test joint angles (Shoulder q1, Forearm Crank q2, Base q3) with R1=R2=0.1139, R3=0.0
+    # Test joint angles using the current configured geometry.
     test_joints = [
         (math.radians(60.0), math.radians(150.0), 0.0),
         (math.radians(45.0), math.radians(135.0), math.radians(15.0)),
@@ -28,11 +28,11 @@ def test_forward_and_inverse_kinematics_roundtrip():
         assert math.isclose(q2_in, q2_out, abs_tol=1e-3)
         assert math.isclose(q3_in, q3_out, abs_tol=1e-3)
 
-    # With R3=0.0, Z = R1*sin(q1) - R2*sin(q2)
+    # Reachable target positions for the configured geometry.
     test_positions = [
         (0.15, 0.0, 0.04),
         (0.12, 0.03, 0.01),
-        (0.16, -0.02, 0.06),
+        (0.16, -0.02, 0.02),
     ]
 
     for x_in, y_in, z_in in test_positions:
@@ -49,8 +49,8 @@ def test_forward_and_inverse_kinematics_roundtrip():
 
 def test_unreachable_target():
     kin = DogheadKinematics()
-    # Beyond max reach R1 + R2 = 0.2278m
-    ok_ik, (q1, q2, q3), msg = kin.inverse_kinematics(0.25, 0.0, 0.0)
+    # Beyond the configured maximum reach.
+    ok_ik, (q1, q2, q3), msg = kin.inverse_kinematics(1.0, 0.0, 0.0)
     assert ok_ik is False
     assert "Unreachable" in msg
 
@@ -59,3 +59,24 @@ def test_non_finite_inputs():
     kin = DogheadKinematics()
     assert kin.forward_kinematics(float('nan'), 0.0, 0.0)[0] is False
     assert kin.inverse_kinematics(0.15, float('inf'), 0.0)[0] is False
+
+
+def test_inverse_kinematics_handles_j3_above_180_degrees():
+    kin = DogheadKinematics()
+    expected = (math.radians(60), math.radians(150), math.radians(210))
+    ok, xyz, _ = kin.forward_kinematics(*expected)
+    assert ok
+    ok, actual, reason = kin.inverse_kinematics(*xyz)
+    assert ok, reason
+    assert actual == pytest.approx(expected)
+
+
+def test_default_dimensions_match_robot_constants():
+    from robot_constants import LINK_R1_M, LINK_R2_M, LINK_R3_M, TOOL_OFFSET_FWD_M
+    kin = DogheadKinematics()
+    assert (kin.R1, kin.R2, kin.R3, kin.R_tool_fwd) == (
+        LINK_R1_M, LINK_R2_M, LINK_R3_M, TOOL_OFFSET_FWD_M
+    )
+    ok, xyz, _ = kin.forward_kinematics(0.0, 0.0, 0.0)
+    assert ok
+    assert xyz == pytest.approx((TOOL_OFFSET_FWD_M, 0.0, -LINK_R3_M))

@@ -29,8 +29,9 @@ void Motor_System_Config(void) {
     motor_joint_13pin.config.dir_pin = M1_DIR_PIN; // DIR
 
     // 參數
-    motor_joint_13pin.config.max_rpm = 5000; // User-confirmed motor-shaft ceiling
+    motor_joint_13pin.config.max_rpm = MOTOR_SHAFT_MAX_RPM;
     motor_joint_13pin.config.encoder_ppr = ENCODER_PPR_AXIS1;
+    motor_joint_13pin.config.motor_pulses_per_rev = MOTOR_PULSES_PER_REV_AXIS1;
     motor_joint_13pin.config.gear_ratio = GEAR_RATIO_AXIS1;
     motor_joint_13pin.config.inverted = true; // 設為 true 讓正速度指令朝後旋轉 (校正方向)
     motor_joint_13pin.config.encoder_inverted = false; // 修正：角度朝手臂後方旋轉時累加方向為正
@@ -54,11 +55,12 @@ void Motor_System_Config(void) {
     motor_joint_13pin_2.config.dir_pin = M2_DIR_PIN; // DIR
 
     // 參數
-    motor_joint_13pin_2.config.max_rpm = 5000; // User-confirmed motor-shaft ceiling
+    motor_joint_13pin_2.config.max_rpm = MOTOR_SHAFT_MAX_RPM;
     motor_joint_13pin_2.config.encoder_ppr = ENCODER_PPR_AXIS2;
+    motor_joint_13pin_2.config.motor_pulses_per_rev = MOTOR_PULSES_PER_REV_AXIS2;
     motor_joint_13pin_2.config.gear_ratio = GEAR_RATIO_AXIS2;
     motor_joint_13pin_2.config.inverted = false; // 設為 false 讓正向轉動朝手臂後方旋轉 (校正方向)
-    motor_joint_13pin_2.config.encoder_inverted = false; // 預設編碼器方向正常
+    motor_joint_13pin_2.config.encoder_inverted = true; // J2: 位置與速度回授反向
 
     Motor_Init(&motor_joint_13pin_2);
 
@@ -77,11 +79,12 @@ void Motor_System_Config(void) {
     motor_joint_13pin_3.config.dir_port = M3_DIR_PORT;
     motor_joint_13pin_3.config.dir_pin = M3_DIR_PIN;
 
-    motor_joint_13pin_3.config.max_rpm = 5000;
+    motor_joint_13pin_3.config.max_rpm = MOTOR_SHAFT_MAX_RPM;
     motor_joint_13pin_3.config.encoder_ppr = ENCODER_PPR_AXIS3;
+    motor_joint_13pin_3.config.motor_pulses_per_rev = MOTOR_PULSES_PER_REV_AXIS3;
     motor_joint_13pin_3.config.gear_ratio = GEAR_RATIO_AXIS3;
     motor_joint_13pin_3.config.inverted = true;  // 正向轉速 (+RPM) 驅動底座朝逆時針 (朝左) 旋轉
-    motor_joint_13pin_3.config.encoder_inverted = false; // 正轉時 Timer 5 計數自然遞增，不需翻轉符號
+    motor_joint_13pin_3.config.encoder_inverted = true; // J3: 位置與速度回授反向
 
     Motor_Init(&motor_joint_13pin_3);
 }

@@ -1,0 +1,329 @@
+{
+  "sheet": "sheet_C_validation",
+  "paper_type": "red_grid_paper_no_printer",
+  "paper_center_robot_mm": [
+    0.0,
+    200.0
+  ],
+  "paper_contact_axis_z_mm": -29.0,
+  "allowed_depths_mm": [
+    0,
+    1,
+    2
+  ],
+  "line_length_mm": 20.0,
+  "write_speed_mm_s": 8.0,
+  "write_accel_mm_s2": 80.0,
+  "lift_mm": 10.0,
+  "independent_registration_note": "Measure red-grid spacing with a ruler and record at least 3 static paper-to-robot reference points (e.g. (0,200), (0,240), (+40,200)) before inking. Never fit paper-to-robot alignment from drawn ink.",
+  "lines": [
+    {
+      "stroke": 1,
+      "depth_mm": 0,
+      "direction": "DOT_1",
+      "role": "static_fiducial_dot",
+      "center_paper_mm": [
+        -50.0,
+        -45.0
+      ],
+      "delta_paper_mm": [
+        0.0,
+        0.0
+      ],
+      "start_robot_mm": [
+        -50.0,
+        245.0
+      ],
+      "end_robot_mm": [
+        -50.0,
+        245.0
+      ]
+    },
+    {
+      "stroke": 2,
+      "depth_mm": 0,
+      "direction": "DOT_2",
+      "role": "static_fiducial_dot",
+      "center_paper_mm": [
+        50.0,
+        -45.0
+      ],
+      "delta_paper_mm": [
+        0.0,
+        0.0
+      ],
+      "start_robot_mm": [
+        50.0,
+        245.0
+      ],
+      "end_robot_mm": [
+        50.0,
+        245.0
+      ]
+    },
+    {
+      "stroke": 3,
+      "depth_mm": 0,
+      "direction": "DOT_3",
+      "role": "static_fiducial_dot",
+      "center_paper_mm": [
+        50.0,
+        45.0
+      ],
+      "delta_paper_mm": [
+        0.0,
+        0.0
+      ],
+      "start_robot_mm": [
+        50.0,
+        155.0
+      ],
+      "end_robot_mm": [
+        50.0,
+        155.0
+      ]
+    },
+    {
+      "stroke": 4,
+      "depth_mm": 0,
+      "direction": "DOT_4",
+      "role": "static_fiducial_dot",
+      "center_paper_mm": [
+        -50.0,
+        45.0
+      ],
+      "delta_paper_mm": [
+        0.0,
+        0.0
+      ],
+      "start_robot_mm": [
+        -50.0,
+        155.0
+      ],
+      "end_robot_mm": [
+        -50.0,
+        155.0
+      ]
+    },
+    {
+      "stroke": 5,
+      "depth_mm": 1,
+      "direction": "H+",
+      "role": "pair_H_1mm",
+      "center_paper_mm": [
+        -22.0,
+        -20.0
+      ],
+      "delta_paper_mm": [
+        20.0,
+        0.0
+      ],
+      "start_robot_mm": [
+        -32.0,
+        220.0
+      ],
+      "end_robot_mm": [
+        -12.0,
+        220.0
+      ]
+    },
+    {
+      "stroke": 6,
+      "depth_mm": 1,
+      "direction": "H-",
+      "role": "pair_H_1mm",
+      "center_paper_mm": [
+        -22.0,
+        -16.0
+      ],
+      "delta_paper_mm": [
+        -20.0,
+        0.0
+      ],
+      "start_robot_mm": [
+        -12.0,
+        216.0
+      ],
+      "end_robot_mm": [
+        -32.0,
+        216.0
+      ]
+    },
+    {
+      "stroke": 7,
+      "depth_mm": 2,
+      "direction": "H+",
+      "role": "pair_H_2mm",
+      "center_paper_mm": [
+        22.0,
+        -20.0
+      ],
+      "delta_paper_mm": [
+        20.0,
+        0.0
+      ],
+      "start_robot_mm": [
+        12.0,
+        220.0
+      ],
+      "end_robot_mm": [
+        32.0,
+        220.0
+      ]
+    },
+    {
+      "stroke": 8,
+      "depth_mm": 2,
+      "direction": "H-",
+      "role": "pair_H_2mm",
+      "center_paper_mm": [
+        22.0,
+        -16.0
+      ],
+      "delta_paper_mm": [
+        -20.0,
+        0.0
+      ],
+      "start_robot_mm": [
+        32.0,
+        216.0
+      ],
+      "end_robot_mm": [
+        12.0,
+        216.0
+      ]
+    },
+    {
+      "stroke": 9,
+      "depth_mm": 1,
+      "direction": "V+",
+      "role": "pair_V_1mm",
+      "center_paper_mm": [
+        -24.0,
+        18.0
+      ],
+      "delta_paper_mm": [
+        0.0,
+        20.0
+      ],
+      "start_robot_mm": [
+        -24.0,
+        192.0
+      ],
+      "end_robot_mm": [
+        -24.0,
+        172.0
+      ]
+    },
+    {
+      "stroke": 10,
+      "depth_mm": 1,
+      "direction": "V-",
+      "role": "pair_V_1mm",
+      "center_paper_mm": [
+        -20.0,
+        18.0
+      ],
+      "delta_paper_mm": [
+        0.0,
+        -20.0
+      ],
+      "start_robot_mm": [
+        -20.0,
+        172.0
+      ],
+      "end_robot_mm": [
+        -20.0,
+        192.0
+      ]
+    },
+    {
+      "stroke": 11,
+      "depth_mm": 2,
+      "direction": "V+",
+      "role": "pair_V_2mm",
+      "center_paper_mm": [
+        20.0,
+        18.0
+      ],
+      "delta_paper_mm": [
+        0.0,
+        20.0
+      ],
+      "start_robot_mm": [
+        20.0,
+        192.0
+      ],
+      "end_robot_mm": [
+        20.0,
+        172.0
+      ]
+    },
+    {
+      "stroke": 12,
+      "depth_mm": 2,
+      "direction": "V-",
+      "role": "pair_V_2mm",
+      "center_paper_mm": [
+        24.0,
+        18.0
+      ],
+      "delta_paper_mm": [
+        0.0,
+        -20.0
+      ],
+      "start_robot_mm": [
+        24.0,
+        172.0
+      ],
+      "end_robot_mm": [
+        24.0,
+        192.0
+      ]
+    },
+    {
+      "stroke": 13,
+      "depth_mm": 1,
+      "direction": "DIAG_PIE",
+      "role": "heldout_diag_1mm",
+      "center_paper_mm": [
+        -12.0,
+        0.0
+      ],
+      "delta_paper_mm": [
+        -14.14213562373095,
+        14.14213562373095
+      ],
+      "start_robot_mm": [
+        -4.928932188134525,
+        207.07106781186548
+      ],
+      "end_robot_mm": [
+        -19.071067811865476,
+        192.92893218813452
+      ]
+    },
+    {
+      "stroke": 14,
+      "depth_mm": 2,
+      "direction": "DIAG_NA",
+      "role": "heldout_diag_2mm",
+      "center_paper_mm": [
+        12.0,
+        0.0
+      ],
+      "delta_paper_mm": [
+        14.14213562373095,
+        14.14213562373095
+      ],
+      "start_robot_mm": [
+        4.928932188134525,
+        207.07106781186548
+      ],
+      "end_robot_mm": [
+        19.071067811865476,
+        192.92893218813452
+      ]
+    }
+  ]
+}

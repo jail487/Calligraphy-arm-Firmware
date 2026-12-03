@@ -1,0 +1,34 @@
+[
+  {
+    "version": "0_8",
+    "photo": "yong_s0_depth_boost_0_8_photo.jpg",
+    "roi_xyxy": [
+      470,
+      1020,
+      565,
+      1200
+    ],
+    "threshold_gray_below": 90,
+    "sample_count": 36,
+    "median_width_px": 17.0,
+    "stem_bbox_height_px": 440,
+    "median_width_over_stem_height": 0.0386,
+    "limitations": "Manually chosen ROI, threshold and bounding height; no registration, perspective correction or validated real-world scale; image-space ratio only, not millimetres."
+  },
+  {
+    "version": "0_10",
+    "photo": "yong_s0_depth_boost_0_10_photo.jpg",
+    "roi_xyxy": [
+      480,
+      930,
+      585,
+      1160
+    ],
+    "threshold_gray_below": 90,
+    "sample_count": 46,
+    "median_width_px": 25.0,
+    "stem_bbox_height_px": 546,
+    "median_width_over_stem_height": 0.0458,
+    "limitations": "Manually chosen ROI, threshold and bounding height; no registration, perspective correction or validated real-world scale; image-space ratio only, not millimetres."
+  }
+]

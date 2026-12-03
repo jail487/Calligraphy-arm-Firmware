@@ -1,0 +1,307 @@
+{
+  "sheet": "sheet_A_latin_H",
+  "paper_type": "red_grid_paper_no_printer",
+  "paper_center_robot_mm": [
+    0.0,
+    200.0
+  ],
+  "paper_contact_axis_z_mm": -29.0,
+  "allowed_depths_mm": [
+    0,
+    1,
+    2
+  ],
+  "line_length_mm": 20.0,
+  "write_speed_mm_s": 8.0,
+  "write_accel_mm_s2": 80.0,
+  "lift_mm": 10.0,
+  "independent_registration_note": "Measure red-grid spacing with a ruler and record at least 3 static paper-to-robot reference points (e.g. (0,200), (0,240), (+40,200)) before inking. Never fit paper-to-robot alignment from drawn ink.",
+  "lines": [
+    {
+      "stroke": 1,
+      "depth_mm": 0,
+      "direction": "DOT_1",
+      "role": "static_fiducial_dot",
+      "center_paper_mm": [
+        -50.0,
+        -45.0
+      ],
+      "delta_paper_mm": [
+        0.0,
+        0.0
+      ],
+      "start_robot_mm": [
+        -50.0,
+        245.0
+      ],
+      "end_robot_mm": [
+        -50.0,
+        245.0
+      ]
+    },
+    {
+      "stroke": 2,
+      "depth_mm": 0,
+      "direction": "DOT_2",
+      "role": "static_fiducial_dot",
+      "center_paper_mm": [
+        50.0,
+        -45.0
+      ],
+      "delta_paper_mm": [
+        0.0,
+        0.0
+      ],
+      "start_robot_mm": [
+        50.0,
+        245.0
+      ],
+      "end_robot_mm": [
+        50.0,
+        245.0
+      ]
+    },
+    {
+      "stroke": 3,
+      "depth_mm": 0,
+      "direction": "DOT_3",
+      "role": "static_fiducial_dot",
+      "center_paper_mm": [
+        50.0,
+        45.0
+      ],
+      "delta_paper_mm": [
+        0.0,
+        0.0
+      ],
+      "start_robot_mm": [
+        50.0,
+        155.0
+      ],
+      "end_robot_mm": [
+        50.0,
+        155.0
+      ]
+    },
+    {
+      "stroke": 4,
+      "depth_mm": 0,
+      "direction": "DOT_4",
+      "role": "static_fiducial_dot",
+      "center_paper_mm": [
+        -50.0,
+        45.0
+      ],
+      "delta_paper_mm": [
+        0.0,
+        0.0
+      ],
+      "start_robot_mm": [
+        -50.0,
+        155.0
+      ],
+      "end_robot_mm": [
+        -50.0,
+        155.0
+      ]
+    },
+    {
+      "stroke": 5,
+      "depth_mm": 0,
+      "direction": "H+",
+      "role": "fit_latin_H",
+      "center_paper_mm": [
+        -35.0,
+        -30.0
+      ],
+      "delta_paper_mm": [
+        20.0,
+        0.0
+      ],
+      "start_robot_mm": [
+        -45.0,
+        230.0
+      ],
+      "end_robot_mm": [
+        -25.0,
+        230.0
+      ]
+    },
+    {
+      "stroke": 6,
+      "depth_mm": 1,
+      "direction": "H-",
+      "role": "fit_latin_H",
+      "center_paper_mm": [
+        0.0,
+        -30.0
+      ],
+      "delta_paper_mm": [
+        -20.0,
+        0.0
+      ],
+      "start_robot_mm": [
+        10.0,
+        230.0
+      ],
+      "end_robot_mm": [
+        -10.0,
+        230.0
+      ]
+    },
+    {
+      "stroke": 7,
+      "depth_mm": 2,
+      "direction": "H+",
+      "role": "fit_latin_H",
+      "center_paper_mm": [
+        35.0,
+        -30.0
+      ],
+      "delta_paper_mm": [
+        20.0,
+        0.0
+      ],
+      "start_robot_mm": [
+        25.0,
+        230.0
+      ],
+      "end_robot_mm": [
+        45.0,
+        230.0
+      ]
+    },
+    {
+      "stroke": 8,
+      "depth_mm": 1,
+      "direction": "H-",
+      "role": "fit_latin_H",
+      "center_paper_mm": [
+        -35.0,
+        0.0
+      ],
+      "delta_paper_mm": [
+        -20.0,
+        0.0
+      ],
+      "start_robot_mm": [
+        -25.0,
+        200.0
+      ],
+      "end_robot_mm": [
+        -45.0,
+        200.0
+      ]
+    },
+    {
+      "stroke": 9,
+      "depth_mm": 2,
+      "direction": "H+",
+      "role": "fit_latin_H",
+      "center_paper_mm": [
+        0.0,
+        0.0
+      ],
+      "delta_paper_mm": [
+        20.0,
+        0.0
+      ],
+      "start_robot_mm": [
+        -10.0,
+        200.0
+      ],
+      "end_robot_mm": [
+        10.0,
+        200.0
+      ]
+    },
+    {
+      "stroke": 10,
+      "depth_mm": 0,
+      "direction": "H-",
+      "role": "fit_latin_H",
+      "center_paper_mm": [
+        35.0,
+        0.0
+      ],
+      "delta_paper_mm": [
+        -20.0,
+        0.0
+      ],
+      "start_robot_mm": [
+        45.0,
+        200.0
+      ],
+      "end_robot_mm": [
+        25.0,
+        200.0
+      ]
+    },
+    {
+      "stroke": 11,
+      "depth_mm": 2,
+      "direction": "H+",
+      "role": "fit_latin_H",
+      "center_paper_mm": [
+        -35.0,
+        30.0
+      ],
+      "delta_paper_mm": [
+        20.0,
+        0.0
+      ],
+      "start_robot_mm": [
+        -45.0,
+        170.0
+      ],
+      "end_robot_mm": [
+        -25.0,
+        170.0
+      ]
+    },
+    {
+      "stroke": 12,
+      "depth_mm": 0,
+      "direction": "H-",
+      "role": "fit_latin_H",
+      "center_paper_mm": [
+        0.0,
+        30.0
+      ],
+      "delta_paper_mm": [
+        -20.0,
+        0.0
+      ],
+      "start_robot_mm": [
+        10.0,
+        170.0
+      ],
+      "end_robot_mm": [
+        -10.0,
+        170.0
+      ]
+    },
+    {
+      "stroke": 13,
+      "depth_mm": 1,
+      "direction": "H+",
+      "role": "fit_latin_H",
+      "center_paper_mm": [
+        35.0,
+        30.0
+      ],
+      "delta_paper_mm": [
+        20.0,
+        0.0
+      ],
+      "start_robot_mm": [
+        25.0,
+        170.0
+      ],
+      "end_robot_mm": [
+        45.0,
+        170.0
+      ]
+    }
+  ]
+}

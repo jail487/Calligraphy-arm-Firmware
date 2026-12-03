@@ -3,9 +3,6 @@
 Doghead Arm - 3-DOF (X, Y, Z + J1, J2, J3) 空間立體閉環控制與多軸獨立調參校準工具
 ---------------------------------------------------------------------------------
 對應論文 2-DOF 3-Parallelogram PPM 機構 + 底座旋轉軸 (Joint 3 / Base):
-- R1: 大臂長度 (140.0 mm)
-- R2: 小臂長度 (140.0 mm)
-- R3: 末端垂直偏移 (0.0 mm)
 - J1_Offset, J2_Offset, J3_Offset 角度偏移補償
 
 核心功能：
@@ -34,6 +31,7 @@ from doghead_interfaces.msg import (
 
 # 引用全專案唯一標準常數 (Single Source of Truth)
 from robot_constants import (
+    LINK_R1_M, LINK_R2_M, LINK_R3_M, TOOL_OFFSET_FWD_M,
     SAFETY_STATE_MAP,
     ROBOT_STATE_HOMING,
     ROBOT_STATE_READY,
@@ -76,11 +74,11 @@ class TriAxisCalibrationTuner(Node):
         super().__init__('triaxis_calibration_tuner')
         
         # 連桿幾何長度 (公尺)
-        self.R1 = 0.1400  # 大臂長度 (14.00 cm)
-        self.R2 = 0.1400  # 小臂長度 (14.00 cm)
-        self.R3 = 0.0000  # 末端垂直偏移 (0.00 cm)
-        
-        # 兼容別名
+        self.R1 = LINK_R1_M
+        self.R2 = LINK_R2_M
+        self.R3 = LINK_R3_M
+        self.tool_offset_fwd = TOOL_OFFSET_FWD_M
+
         self.L1 = self.R1
         self.L2 = self.R2
         self.L3 = self.R3
@@ -235,7 +233,7 @@ class TriAxisCalibrationTuner(Node):
         eff_q2 = q2_rad + math.radians(self.j2_offset_deg)
         eff_q3 = q3_rad + math.radians(self.j3_offset_deg)
         
-        r_plane_m = self.R1 * math.cos(eff_q1) - self.R2 * math.cos(eff_q2)
+        r_plane_m = self.R1 * math.cos(eff_q1) - self.R2 * math.cos(eff_q2) + self.tool_offset_fwd
         x_cm = (r_plane_m * math.cos(eff_q3)) * 100.0
         y_cm = (r_plane_m * math.sin(eff_q3)) * 100.0
         z_cm = (self.R1 * math.sin(eff_q1) - self.R2 * math.sin(eff_q2) - self.R3) * 100.0
@@ -251,7 +249,7 @@ class TriAxisCalibrationTuner(Node):
         q3_eff = math.atan2(y_m, x_m)
         
         # 2. 平面半徑 r
-        r_plane = math.hypot(x_m, y_m)
+        r_plane = math.hypot(x_m, y_m) - self.tool_offset_fwd
         z_eff = z_m + self.R3
         D_sq = r_plane * r_plane + z_eff * z_eff
         D = math.sqrt(D_sq)
@@ -787,7 +785,6 @@ class TriAxisCalibrationTuner(Node):
         self.arm_now()
         
         recordings = []
-        for pt in pva_50hz:
         idx = 0
         while idx < len(pva_50hz):
             loop_start = time.monotonic()

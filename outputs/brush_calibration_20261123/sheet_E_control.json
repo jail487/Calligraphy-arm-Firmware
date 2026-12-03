@@ -1,0 +1,62 @@
+[
+  {
+    "stroke": 1,
+    "depth_mm": 1,
+    "direction": "H+",
+    "center_paper_mm": [
+      -25,
+      -40
+    ],
+    "preload_j3_deg": 0
+  },
+  {
+    "stroke": 2,
+    "depth_mm": 1,
+    "direction": "H-",
+    "center_paper_mm": [
+      25,
+      -40
+    ],
+    "preload_j3_deg": 0
+  },
+  {
+    "stroke": 3,
+    "depth_mm": 1,
+    "direction": "H+",
+    "center_paper_mm": [
+      -25,
+      -10
+    ],
+    "preload_j3_deg": 0
+  },
+  {
+    "stroke": 4,
+    "depth_mm": 1,
+    "direction": "H-",
+    "center_paper_mm": [
+      25,
+      -10
+    ],
+    "preload_j3_deg": 0
+  },
+  {
+    "stroke": 5,
+    "depth_mm": 1,
+    "direction": "H+",
+    "center_paper_mm": [
+      -25,
+      20
+    ],
+    "preload_j3_deg": 0
+  },
+  {
+    "stroke": 6,
+    "depth_mm": 1,
+    "direction": "H-",
+    "center_paper_mm": [
+      25,
+      20
+    ],
+    "preload_j3_deg": 0
+  }
+]

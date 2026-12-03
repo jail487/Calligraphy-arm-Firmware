@@ -1,0 +1,9 @@
+{
+  "source": "tmp\\rl_yong_s0_76513943.csv",
+  "source_sha256": "76513943291a27cea86cf5af0ea939c32df1ed3dcb2ef99fe0797ba97521fa6f",
+  "output_sha256": "8bef46273925f839a42a0834e9259fce5ffc612664c3cda2aaeca52d10639ce9",
+  "max_original_depth_mm": 9.651,
+  "formula": "z_mm_new = z_mm_original * 9 / max_original_depth_mm",
+  "other_fields": "unchanged; other depth-related fields retain original metadata",
+  "status": "offline candidate"
+}

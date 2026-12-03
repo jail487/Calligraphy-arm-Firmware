@@ -113,13 +113,20 @@ void StartControlTask(void *argument) {
     xControlTaskHandle = xTaskGetCurrentTaskHandle();
     TickType_t xLastWakeTime = xTaskGetTickCount();
     const TickType_t xFrequency = pdMS_TO_TICKS(1);
+    TickType_t previousWakeTime = xLastWakeTime;
 
     for (;;) {
         vTaskDelayUntil(&xLastWakeTime, xFrequency);
+        const TickType_t wakeTime = xTaskGetTickCount();
+        const bool invalidWake = RuntimeMonitor_WakeIntervalInvalid(previousWakeTime, wakeTime, xFrequency);
+        previousWakeTime = wakeTime;
+        if (invalidWake && !RobotSafety_IsFaulted()) {
+            RobotSafety_TriggerFault(ROBOT_FAULT_DEADLINE_MISS);
+        }
         uint32_t start_cycles = DWT->CYCCNT;
         Robot_ControlTask_Tick(0.001f);
         uint32_t cycles = DWT->CYCCNT - start_cycles;
-        const bool missed = cycles >= (SystemCoreClock / 1000U);
+        const bool missed = invalidWake || cycles >= (SystemCoreClock / 1000U);
         RuntimeMonitor_RecordSample(cycles, missed);
         if (RuntimeMonitor_GetConsecutiveMisses() >= 3U) {
             RobotSafety_TriggerFault(ROBOT_FAULT_DEADLINE_MISS);

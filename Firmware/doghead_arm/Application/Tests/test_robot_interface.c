@@ -51,10 +51,13 @@ volatile bool homing_joint3_done = true;
 volatile int32_t home_search_rpm_m1 = 0;
 volatile int32_t home_search_rpm_m2 = 0;
 volatile int32_t home_search_rpm_m3 = 0;
+static uint8_t g_mock_switch_mask = 0U;
+extern "C" void Robot_TestDirectionalLimitClamps(uint8_t mask, float *r1, float *r2, float *r3);
+extern "C" void Robot_TestDirectionalSoftwareClamps(float *r1, float *r2, float *r3);
 
 extern "C" {
 void HardwareIO_Init(void) {}
-bool HW_IsHomeSwitchTriggered(HardwareJoint_e j) { (void)j; return false; }
+bool HW_IsHomeSwitchTriggered(HardwareJoint_e j) { return (g_mock_switch_mask & (1U << j)) != 0U; }
 uint32_t HW_TakeHomeEvents(void) { return 0; }
 uint32_t HW_GetMonotonicTimeMs(void) { return 0; }
 void HW_OnExtInterrupt(uint16_t pin) { (void)pin; }
@@ -62,6 +65,8 @@ void HW_OnExtInterrupt(uint16_t pin) { (void)pin; }
 void Robot_HomingStart(void) {}
 void Robot_Homing_Tick(void) {}
 void Robot_HandleHomeSwitch(uint16_t pin) { (void)pin; }
+void Robot_ProcessRuntimeHomeSwitches(void) {}
+bool Robot_IsHomeDirectionBlocked(uint8_t axis) { return axis >= 3U || (g_mock_switch_mask & (1U << axis)) != 0U; }
 
 uint32_t RuntimeMonitor_GetConsecutiveMisses(void) { return 0; }
 uint32_t RuntimeMonitor_GetMaxCycles(void) { return 0; }
@@ -353,7 +358,7 @@ static void test_motor_test_enable_false_clears_state_and_ignores_legacy(void) {
     RobotSafety_Init();
     motor_joint_13pin.angle_offset_deg = 90.0f;
     motor_joint_13pin_2.angle_offset_deg = 0.0f;
-    motor_joint_13pin_3.angle_offset_deg = 0.0f;
+    motor_joint_13pin_3.angle_offset_deg = 90.0f;
     RobotInterface_SetSessionId(10);
     g_host_mock_tick = 5000;
 
@@ -490,28 +495,85 @@ static void test_motor_set_speed_max_rpm_clamping(void) {
     Motor_SetSpeed(&motor, 100); // 100 joint RPM would be 11400 motor shaft RPM
     TEST_ASSERT(motor.current_rpm_cmd <= 43 && motor.current_rpm_cmd >= -43,
                 "Motor_SetSpeed must clamp joint RPM to respect motor shaft max_rpm ceiling");
+    TEST_ASSERT(Motor_ClampJointSpeed(100, 5000, 114.0f) == 43,
+                "Joint speed must be clamped to the motor shaft rating");
+    TEST_ASSERT(Motor_ClampJointSpeed(-100, 5000, 114.0f) == -43,
+                "Negative joint speed must be clamped symmetrically");
+    TEST_ASSERT(Motor_ClampJointSpeed(10, 5000, 0.0f) == 0 &&
+                Motor_ClampJointSpeed(10, 5000, -1.0f) == 0 &&
+                Motor_ClampJointSpeed(10, 5000, NAN) == 0 &&
+                Motor_ClampJointSpeed(10, 5000, INFINITY) == 0 &&
+                Motor_ClampJointSpeed(10, 0, 114.0f) == 0,
+                "Invalid motor speed configuration must stop instead of bypassing limits");
 }
 
 static void test_motor_test_build_command_uses_bringup_max_rpm(void) {
     MotorCommand_t output;
     memset(&output, 0, sizeof(output));
 
-    // 120 RPM is > 100 (old legacy cap) but <= BRINGUP_MAX_MOTOR_RPM (150).
-    // It must be preserved exactly without being truncated to 100 or pre-multiplied by gear ratio.
-    TEST_ASSERT(Robot_TestMode_BuildCommand(true, 0, 120, &output),
-                "BuildCommand for 120 RPM must succeed");
-    TEST_ASSERT(output.rpm[0] == 120,
-                "Robot_TestMode_BuildCommand must preserve 120 joint RPM (exceeding old ±100 cap)");
+    // Valid joint RPM must be preserved without applying the gear ratio twice.
+    TEST_ASSERT(Robot_TestMode_BuildCommand(true, 0, 2, &output),
+                "BuildCommand for 2 joint RPM must succeed");
+    TEST_ASSERT(output.rpm[0] == 2,
+                "Robot_TestMode_BuildCommand must preserve 2 joint RPM");
     TEST_ASSERT(output.enable_mask == 0x01U,
                 "Axis 0 enable mask must be 0x01");
 
-    // 200 RPM is > BRINGUP_MAX_MOTOR_RPM (150).  It must be clamped to 150.
-    TEST_ASSERT(Robot_TestMode_BuildCommand(true, 1, 200, &output),
-                "BuildCommand for 200 RPM must succeed");
-    TEST_ASSERT(output.rpm[1] == (int32_t)BRINGUP_MAX_MOTOR_RPM,
-                "Robot_TestMode_BuildCommand must clamp 200 RPM to BRINGUP_MAX_MOTOR_RPM (150)");
+    // Values above the configured cap must be clamped to the cap.
+    TEST_ASSERT(Robot_TestMode_BuildCommand(true, 1, (int32_t)JOINT_MAX_RPM_AXIS2 + 100, &output),
+                "BuildCommand above the bringup cap must succeed");
+    TEST_ASSERT(output.rpm[1] == (int32_t)JOINT_MAX_RPM_AXIS2,
+                "Robot_TestMode_BuildCommand must clamp to the axis joint RPM cap");
     TEST_ASSERT(output.enable_mask == 0x02U,
                 "Axis 1 enable mask must be 0x02");
+    TEST_ASSERT(Robot_TestMode_BuildCommand(true, 2, -1000, &output),
+                "BuildCommand below the negative cap must succeed");
+    TEST_ASSERT(output.rpm[2] == -(int32_t)JOINT_MAX_RPM_AXIS3,
+                "Robot_TestMode_BuildCommand must clamp negative RPM per axis");
+}
+
+static void test_joint_speed_caps_and_pid_output(void) {
+    TEST_ASSERT(fabsf(JOINT_MAX_RPM_AXIS1 * GEAR_RATIO_AXIS1 - MOTOR_SHAFT_MAX_RPM) < 0.01f,
+                "Axis 1 cap must convert the motor shaft rating once");
+    TEST_ASSERT(fabsf(JOINT_MAX_RPM_AXIS2 * GEAR_RATIO_AXIS2 - MOTOR_SHAFT_MAX_RPM) < 0.01f,
+                "Axis 2 cap must convert the motor shaft rating once");
+    TEST_ASSERT(fabsf(JOINT_MAX_RPM_AXIS3 * GEAR_RATIO_AXIS3 - MOTOR_SHAFT_MAX_RPM) < 0.01f,
+                "Axis 3 cap must convert the motor shaft rating once");
+    joint1_pid.reset(0.0f);
+    joint2_pid.reset(0.0f);
+    joint3_pid.reset(0.0f);
+    TEST_ASSERT(fabsf(joint1_pid.update(1000.0f, 0, 0, 0, 0.01f)) <= JOINT_MAX_RPM_AXIS1,
+                "Axis 1 PID output must not exceed joint speed cap");
+    TEST_ASSERT(fabsf(joint2_pid.update(-1000.0f, 0, 0, 0, 0.01f)) <= JOINT_MAX_RPM_AXIS2,
+                "Axis 2 PID output must not exceed joint speed cap");
+    TEST_ASSERT(fabsf(joint3_pid.update(1000.0f, 0, 0, 0, 0.01f)) <= JOINT_MAX_RPM_AXIS3,
+                "Axis 3 PID output must not exceed joint speed cap");
+    joint1_pid.reset(); joint2_pid.reset(); joint3_pid.reset();
+}
+
+static void test_velocity_command_rejects_axis_speed_above_cap(void) {
+    RobotCommand_t cmd;
+    memset(&cmd, 0, sizeof(cmd));
+    cmd.protocol_version = DOGHEAD_PROTOCOL_VERSION;
+    cmd.session_id = 1;
+    cmd.valid_for_ms = 250;
+    cmd.control_mode = CONTROL_MODE_MOTOR_VELOCITY_TEST;
+    cmd.motor_test.enable = true;
+    CommandRejectionReason_t reason = CMD_REJECT_NONE;
+    const float caps[3] = {JOINT_MAX_RPM_AXIS1, JOINT_MAX_RPM_AXIS2, JOINT_MAX_RPM_AXIS3};
+    for (uint8_t i = 0; i < 3; ++i) {
+        cmd.motor_test.axis = i;
+        cmd.motor_test.target_motor_rpm = caps[i];
+        TEST_ASSERT(RobotInterface_ValidateCommand(&cmd, 1, 0, false, &reason),
+                    "Velocity command at axis cap must be accepted");
+        cmd.motor_test.target_motor_rpm = -caps[i] - 1.0f;
+        TEST_ASSERT(!RobotInterface_ValidateCommand(&cmd, 1, 0, false, &reason) &&
+                    reason == CMD_REJECT_SPEED_LIMIT,
+                    "Velocity command over the axis cap must be rejected");
+    }
+    cmd.motor_test.enable = false;
+    TEST_ASSERT(RobotInterface_ValidateCommand(&cmd, 1, 0, false, &reason),
+                "Finite stop command must not be blocked by speed cap");
 }
 
 static void test_pva_and_safety_gate_audit(void) {
@@ -532,8 +594,8 @@ static void test_pva_and_safety_gate_audit(void) {
     cmd.control_mode = CONTROL_MODE_JOINT_PVA;
     cmd.joint_pva.enable_mask = 0x07U;
     cmd.joint_pva.position_rad[0] = 1.6f;
-    cmd.joint_pva.position_rad[1] = 0.2f;
-    cmd.joint_pva.position_rad[2] = 0.3f;
+    cmd.joint_pva.position_rad[1] = 2.3f;
+    cmd.joint_pva.position_rad[2] = 1.2f;
     cmd.joint_pva.velocity_rad_s[0] = 0.05f;
     cmd.joint_pva.velocity_rad_s[1] = 0.05f;
     cmd.joint_pva.velocity_rad_s[2] = 0.05f;
@@ -559,6 +621,149 @@ static void test_pva_and_safety_gate_audit(void) {
                 "Shadow PVA applied position state must update during ticks");
 }
 
+static void test_home_switch_directional_clamps(void) {
+    homing_joint1_done = homing_joint2_done = homing_joint3_done = true;
+    home_search_rpm_m1 = home_search_rpm_m2 = home_search_rpm_m3 = 12;
+    for (unsigned axis = 0; axis < 3; ++axis) {
+        float toward[3] = {10.0f, 10.0f, 10.0f};
+        float away[3] = {-10.0f, -10.0f, -10.0f};
+        g_mock_switch_mask = (uint8_t)(1U << axis);
+        Robot_TestDirectionalLimitClamps(7U, &toward[0], &toward[1], &toward[2]);
+        Robot_TestDirectionalLimitClamps(7U, &away[0], &away[1], &away[2]);
+        TEST_ASSERT(toward[axis] == 0.0f, "Triggered switch must clamp motion toward switch");
+        TEST_ASSERT(away[axis] == -10.0f, "Triggered switch must allow motion away from switch");
+        TEST_ASSERT(toward[(axis + 1U) % 3U] == 10.0f, "Switch must not clamp another axis");
+    }
+    home_search_rpm_m1 = home_search_rpm_m2 = home_search_rpm_m3 = -12;
+    g_mock_switch_mask = 7U;
+    float toward[3] = {-10.0f, -10.0f, -10.0f};
+    float away[3] = {10.0f, 10.0f, 10.0f};
+    Robot_TestDirectionalLimitClamps(7U, &toward[0], &toward[1], &toward[2]);
+    Robot_TestDirectionalLimitClamps(7U, &away[0], &away[1], &away[2]);
+    for (unsigned axis = 0; axis < 3; ++axis) {
+        TEST_ASSERT(toward[axis] == 0.0f, "Negative homing direction must also clamp toward switch");
+        TEST_ASSERT(away[axis] == 10.0f, "Negative homing direction must allow away movement");
+    }
+    g_mock_switch_mask = 0U;
+    home_search_rpm_m1 = home_search_rpm_m2 = home_search_rpm_m3 = 0;
+}
+
+static void test_control_wake_deadline(void) {
+    TEST_ASSERT(!RuntimeMonitor_WakeIntervalInvalid(10U, 11U, 1U), "Normal control wake must pass");
+    TEST_ASSERT(RuntimeMonitor_WakeIntervalInvalid(10U, 12U, 1U), "Late wake must trip");
+    TEST_ASSERT(RuntimeMonitor_WakeIntervalInvalid(10U, 10U, 1U), "Repeated wake must trip");
+    TEST_ASSERT(!RuntimeMonitor_WakeIntervalInvalid(UINT32_MAX, 0U, 1U), "Tick wrap must pass");
+    TEST_ASSERT(RuntimeMonitor_WakeIntervalInvalid(0U, 1U, 0U), "Zero period must trip");
+}
+
+static void test_software_limits_stop_outward_at_boundary(void) {
+    homing_joint1_done = homing_joint2_done = homing_joint3_done = true;
+    robot_state.real_theta1 = JOINT1_MAX_DEG;
+    robot_state.real_theta2 = JOINT2_MAX_DEG;
+    robot_state.real_theta3 = JOINT3_MAX_DEG;
+    float a = 1.0f, b = 1.0f, c = 1.0f;
+    Robot_TestDirectionalSoftwareClamps(&a, &b, &c);
+    TEST_ASSERT(a == 0.0f && b == 0.0f && c == 0.0f, "Maximum limits must block outward motion");
+    a = b = c = -1.0f;
+    Robot_TestDirectionalSoftwareClamps(&a, &b, &c);
+    TEST_ASSERT(a == -1.0f && b == -1.0f && c == -1.0f, "Maximum limits must allow inward motion");
+    robot_state.real_theta1 = JOINT1_MIN_DEG;
+    robot_state.real_theta2 = JOINT2_MIN_DEG;
+    robot_state.real_theta3 = JOINT3_MIN_DEG;
+    a = b = c = -1.0f;
+    Robot_TestDirectionalSoftwareClamps(&a, &b, &c);
+    TEST_ASSERT(a == 0.0f && b == 0.0f && c == 0.0f, "Minimum limits must block outward motion");
+    a = b = c = 1.0f;
+    Robot_TestDirectionalSoftwareClamps(&a, &b, &c);
+    TEST_ASSERT(a == 1.0f && b == 1.0f && c == 1.0f, "Minimum limits must allow inward motion");
+    homing_joint1_done = false;
+    a = -1.0f; b = c = 0.0f;
+    Robot_TestDirectionalSoftwareClamps(&a, &b, &c);
+    TEST_ASSERT(a == -1.0f, "Unhomed axes must not use an untrusted calibrated limit");
+    homing_joint1_done = true;
+}
+
+static void test_encoder_counter_rollovers(void) {
+    TEST_ASSERT(Motor_EncoderCounterDelta(4U, 65530U, 65535U) == 10,
+                "16-bit forward wrap must preserve the small positive delta");
+    TEST_ASSERT(Motor_EncoderCounterDelta(65530U, 4U, 65535U) == -10,
+                "16-bit reverse wrap must preserve the small negative delta");
+    TEST_ASSERT(Motor_EncoderCounterDelta(3U, UINT32_MAX - 2U, UINT32_MAX) == 6,
+                "32-bit forward wrap must preserve the small positive delta");
+    TEST_ASSERT(Motor_EncoderCounterDelta(UINT32_MAX - 2U, 3U, UINT32_MAX) == -6,
+                "32-bit reverse wrap must preserve the small negative delta");
+    TEST_ASSERT(Motor_EncoderCounterDelta(0x80000000U, 0x7FFFFFFFU, UINT32_MAX) == 1,
+                "32-bit signed boundary must not cause signed overflow");
+    TEST_ASSERT(Motor_EncoderCounterDelta(0x7FFFFFFFU, 0x80000000U, UINT32_MAX) == -1,
+                "32-bit signed boundary must work in reverse");
+    TEST_ASSERT(Motor_EncoderCounterDelta(0x80000000U, 0U, UINT32_MAX) == INT32_MIN,
+                "Half-range ambiguity must have a deterministic signed result");
+}
+
+static void test_configured_encoder_directions(void) {
+    Motor_System_Config();
+    TEST_ASSERT(!motor_joint_13pin.config.encoder_inverted, "J1 encoder direction must remain unchanged");
+    Motor_t *axes[] = {&motor_joint_13pin_2, &motor_joint_13pin_3};
+    for (unsigned i = 0; i < 2; ++i) {
+        Motor_t *motor = axes[i];
+        TEST_ASSERT(motor->config.encoder_inverted, "J2 and J3 encoder direction must be reversed");
+        motor->total_pulse_count = 456;
+        Motor_CalibrateAngle(motor, 90.0f);
+        TEST_ASSERT(fabsf(Motor_GetAngle(motor) - 90.0f) < 0.001f,
+                    "Encoder inversion must preserve the calibrated home angle");
+        motor->total_pulse_count += 456;
+        motor->measured_velocity_rpm = 2.5f;
+        TEST_ASSERT(fabsf(Motor_GetAngle(motor) - 86.4f) < 0.001f,
+                    "Positive raw counts must decrease the inverted joint angle");
+        TEST_ASSERT(fabsf(Motor_GetVelocity(motor) + 2.5f) < 0.001f,
+                    "Inverted velocity must match the inverted position direction");
+    }
+}
+
+static void test_invalid_encoder_velocity_is_not_masked(void) {
+    Motor_t motor = {};
+    motor.measured_velocity_rpm = NAN;
+    motor.raw_velocity_rpm = INFINITY;
+    TEST_ASSERT(isnan(Motor_GetVelocity(&motor)), "Non-finite velocity must not be converted to zero");
+    TEST_ASSERT(isnan(Motor_GetRawVelocity(&motor)), "Non-finite raw velocity must not be converted to zero");
+    TEST_ASSERT(isnan(Motor_GetVelocity(NULL)) && isnan(Motor_GetRawVelocity(NULL)),
+                "Missing velocity source must not look stationary");
+}
+
+static void test_encoder_update_rejects_invalid_configuration(void) {
+    Motor_t motor = {};
+    TIM_HandleTypeDef encoder = {};
+    encoder.AutoReload = 65535U;
+    motor.config.htim_encoder = &encoder;
+    motor.config.encoder_ppr = 100.0f;
+    motor.config.gear_ratio = 114.0f;
+    motor.measured_velocity_rpm = 2.0f;
+    motor.raw_velocity_rpm = 3.0f;
+    // Mock HAL_GetTick is zero. No elapsed sample time is normal, not a fault.
+    Motor_Update(&motor);
+    TEST_ASSERT(motor.measured_velocity_rpm == 2.0f && motor.raw_velocity_rpm == 3.0f,
+                "Zero elapsed time must leave valid velocity samples unchanged");
+    motor.config.htim_encoder = NULL;
+    Motor_Update(&motor);
+    TEST_ASSERT(isnan(Motor_GetVelocity(&motor)) && isnan(Motor_GetRawVelocity(&motor)),
+                "Missing encoder must fail closed instead of reusing stale velocity");
+    motor.config.htim_encoder = &encoder;
+    motor.measured_velocity_rpm = 0.0f;
+    motor.raw_velocity_rpm = 0.0f;
+    motor.config.encoder_ppr = 0.0f;
+    Motor_Update(&motor);
+    TEST_ASSERT(isnan(Motor_GetVelocity(&motor)), "Zero PPR must invalidate live velocity");
+    motor.measured_velocity_rpm = 0.0f;
+    motor.config.encoder_ppr = 100.0f;
+    motor.config.gear_ratio = INFINITY;
+    Motor_Update(&motor);
+    TEST_ASSERT(isnan(Motor_GetVelocity(&motor)), "Non-finite gear ratio must invalidate live velocity");
+    motor.measured_velocity_rpm = 0.0f;
+    motor.config.gear_ratio = 0.0f;
+    Motor_Update(&motor);
+    TEST_ASSERT(isnan(Motor_GetVelocity(&motor)), "Zero gear ratio must invalidate live velocity");
+}
+
 int main(void) {
     printf("Running RobotInterface host unit test suite...\n");
     test_sequence_wrap();
@@ -574,10 +779,19 @@ int main(void) {
     test_invalid_boot_counter_fails_closed();
     test_motor_set_speed_max_rpm_clamping();
     test_motor_test_build_command_uses_bringup_max_rpm();
+    test_joint_speed_caps_and_pid_output();
+    test_velocity_command_rejects_axis_speed_above_cap();
     test_telemetry_provenance_and_masks();
     test_command_received_timestamp();
     test_shadow_applied_state_and_position_convergence();
     test_pva_and_safety_gate_audit();
+    test_home_switch_directional_clamps();
+    test_control_wake_deadline();
+    test_software_limits_stop_outward_at_boundary();
+    test_encoder_counter_rollovers();
+    test_configured_encoder_directions();
+    test_invalid_encoder_velocity_is_not_masked();
+    test_encoder_update_rejects_invalid_configuration();
 
     printf("Tests run: %d, Passed: %d\n", g_tests_run, g_tests_passed);
     if (g_tests_run == g_tests_passed) {

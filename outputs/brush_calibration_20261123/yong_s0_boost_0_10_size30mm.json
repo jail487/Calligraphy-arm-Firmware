@@ -1,0 +1,26 @@
+{
+  "source": "outputs\\brush_calibration_20261123\\yong_s0_depth_boost_0_10.csv",
+  "source_sha256": "0d11f5746cce4761b01854d7a47d43e5e214925914a9f10386bf5a6947772488",
+  "output_sha256": "dd488af03203d007908d448db3138af2fd31d4bda6c4dd23fea83a4c22ad730d",
+  "original_bbox_mm": [
+    5.669,
+    63.375,
+    4.657,
+    59.798
+  ],
+  "scale": 0.5198766159498146,
+  "new_bbox_size_mm": [
+    30.000000000000004,
+    28.66651648008873
+  ],
+  "center_source_mm": [
+    34.522,
+    32.2275
+  ],
+  "center_new_mm": [
+    34.56,
+    34.56
+  ],
+  "z_mm": "unchanged",
+  "note": "xy coordinates uniformly scaled and centered; pixel and other fields remain original metadata"
+}

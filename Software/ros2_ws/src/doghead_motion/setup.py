@@ -1,4 +1,5 @@
 from setuptools import find_packages, setup
+import sys
 
 package_name = 'doghead_motion'
 
@@ -7,6 +8,8 @@ setup(
     version='0.0.1',
     packages=find_packages(exclude=['test']),
     data_files=[
+        (f'lib/python{sys.version_info.major}.{sys.version_info.minor}/site-packages',
+            ['../../robot_constants.py']),
         ('share/ament_index/resource_index/packages',
             ['resource/' + package_name]),
         ('share/' + package_name, ['package.xml']),

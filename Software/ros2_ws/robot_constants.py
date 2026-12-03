@@ -66,13 +66,13 @@ ENABLE_MASK_ALL_JOINTS     = 0x07  # 0b111 (J1, J2, J3 全致能)
 # 3. 關節軟體極限與安全裕度 (Joint Limits & Tolerances)
 # ==========================================================
 JOINT1_MIN_DEG = 0.0
-JOINT1_MAX_DEG = 111.0
+JOINT1_MAX_DEG = 135.0
 
-JOINT2_MIN_DEG = 105.0
-JOINT2_MAX_DEG = 180.0
+JOINT2_MIN_DEG = 80.0
+JOINT2_MAX_DEG = 190.0
 
-JOINT3_MIN_DEG = 0.0
-JOINT3_MAX_DEG = 90.0
+JOINT3_MIN_DEG = 45.0
+JOINT3_MAX_DEG = 225.0
 
 # 軟體安全檢查容許之動態微調公差 (deg)
 JOINT_LIMIT_TOLERANCE_DEG = 5.0
@@ -88,20 +88,28 @@ def is_joint_target_valid(q1_deg: float, q2_deg: float, q3_deg: float, tolerance
 # ==========================================================
 # 4. 微動開關觸發角度與待命姿態 (Standby Pose)
 # ==========================================================
-HOME_SWITCH_THETA1_DEG  = 111.0
-HOME_SWITCH_THETA2_DEG  = 180.0
-HOME_SWITCH_THETA3_DEG  = 90.0
+# 依據實測更新：M1回授66°時實體90° -> 歸零角135°, M2回授80°時實體90° -> 歸零角190°
+HOME_SWITCH_THETA1_DEG  = 135.0
+HOME_SWITCH_THETA2_DEG  = 190.0
+HOME_SWITCH_THETA3_DEG  = 225.0
 
-HOME_STANDBY_THETA1_DEG = 111.0
-HOME_STANDBY_THETA2_DEG = 180.0
-HOME_STANDBY_THETA3_DEG = 45.0   # 底座待命預設角度 (45.0° 正前方對稱軸，對齊 robot_config.h)
+HOME_STANDBY_THETA1_DEG = 135.0
+HOME_STANDBY_THETA2_DEG = 190.0
+HOME_STANDBY_THETA3_DEG = 90.0   # 底座期望待命角度
+PAPER_CENTER_DIRECTION_DEG = 90.0 # 寫字中心線；需以實際紙面重新確認
 
 # ==========================================================
 # 5. 機械手臂運動幾何參數 (Kinematic Geometry)
 # ==========================================================
 LINK_R1_M  = 0.1400 # 大臂長度 (m) [140.0 mm]
 LINK_R2_M  = 0.1400 # 小臂長度 (m) [140.0 mm]
-LINK_R3_M  = 0.0880 # 筆尖垂直下垂偏移 (m) [向下 88.0 mm]
+AXIS_HEIGHT_ABOVE_BASE_MM = 158.55  # J1/J2 軸心到固定底座上表面
+PAPER_CONTACT_Z_MM = -33.0  # 單點實測接觸基準（軸心座標，使用目前筆尖偏移）
+PAPER_HEIGHT_ABOVE_BASE_MM = AXIS_HEIGHT_ABOVE_BASE_MM + PAPER_CONTACT_Z_MM  # 模型推算值，非平台實體高度
+MIN_WRITING_TIP_HEIGHT_ABOVE_BASE_MM = 100.0 # 寫字流程的筆尖最低高度
+TOOL_TIP_OFFSET_DOWN_MM = 60.0     # 模型末端基準點到筆尖，需實機確認
+DEFAULT_PAPER_Z_CM = PAPER_CONTACT_Z_MM / 10.0
+LINK_R3_M  = TOOL_TIP_OFFSET_DOWN_MM / 1000.0
 TOOL_OFFSET_FWD_M = 0.0453 # 筆尖水平向前延伸偏移 (m) [向前 45.3 mm]
 
 LINK_R1_CM = LINK_R1_M * 100.0

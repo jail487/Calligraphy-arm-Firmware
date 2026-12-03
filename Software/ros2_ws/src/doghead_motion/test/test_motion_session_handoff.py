@@ -64,7 +64,7 @@ def _make_fresh_mcu_state(boot_id=1, sequence=10, uptime_ms=5000,
     return msg
 
 
-_REACHABLE_EF = {"x": -0.09191636, "y": 0.19711528, "z": 0.20455676}
+_REACHABLE_EF = {"x": 0.14172473, "y": 0.14172473, "z": -0.04643330}
 
 
 def _make_ef_reference(x=None, y=None, z=None):
@@ -266,7 +266,7 @@ def test_preemption_starts_from_applied_not_generated(node):
         pos=[1.5, 0.8, 0.1], applied=new_applied, sequence=2, uptime_ms=2000))
 
     # Second EF reference — preempts the active trajectory
-    node._on_ef_reference(_make_ef_reference(x=-0.10, y=0.18, z=0.22))
+    node._on_ef_reference(_make_ef_reference(x=0.14386901, y=0.14386901, z=-0.06011186))
 
     # The preemption start must be close to the applied position, not 99.x
     for val in node._trajectory_start:

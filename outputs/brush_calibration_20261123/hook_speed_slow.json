@@ -1,0 +1,20 @@
+{
+  "source": "outputs\\brush_calibration_20261123\\yong_s0_depth_boost_0_10.csv",
+  "output_sha256": "0cc809e5a247d944092545c7abd790aedd51893bd5c6ff9482f0955b6cf15bc2",
+  "original_stroke": 2,
+  "paper_offsets_mm": [
+    [
+      20,
+      -25
+    ],
+    [
+      -20,
+      25
+    ]
+  ],
+  "speed_mm_s": 4,
+  "paper_z_mm": -29,
+  "preload_j3_deg": 2,
+  "depth": "source stroke 2 unchanged",
+  "note": "Positions and timing differ across speeds; cannot attribute difference uniquely."
+}

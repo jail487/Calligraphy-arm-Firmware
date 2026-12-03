@@ -10,6 +10,7 @@ from doghead_driver.safety_validator import (
     is_sequence_newer,
     check_two_key_actuator_gate,
     EXPECTED_PROTOCOL_VERSION,
+    DEFAULT_LIMITS,
     validate_limits,
     SESSION_BOOT_TAG_SHIFT,
 )
@@ -75,6 +76,27 @@ def test_sequence_monotonicity():
     assert is_sequence_newer(10, 0xFFFFFFFF) is True
     assert is_sequence_newer(1, 0xFFFFFFFF) is True
     assert is_sequence_newer(0xFFFFFFFF, 0xFFFFFFFE) is True
+
+
+def test_driver_rejects_replayed_low_sequences_and_handles_zero_wrap(monkeypatch):
+    import doghead_driver.safety_validator as validator
+    monkeypatch.setattr(validator, 'MOTOR_VELOCITY_TEST_ENABLED', True)
+    state = DriverSafetyState()
+    state.on_mcu_state(protocol_version=1, boot_id=1, agent_connected=True)
+    ok, session, _ = state.arm()
+    assert ok
+    def motor(seq):
+        return state.validate_motor_test_command(1, session, seq, 250, 0, 0.0, 0.0, 0.0, True)
+    assert motor(100)[0]
+    assert not motor(1)[0]
+    assert not motor(0)[0]
+    state.disarm()
+    ok, session, _ = state.arm()
+    assert ok
+    assert motor(0xFFFFFFFF)[0]
+    assert motor(0)[0]
+    assert not motor(0)[0]
+    assert motor(1)[0]
 
 
 def test_driver_state_mcu_uptime_and_sequence_wrap_around():
@@ -167,7 +189,39 @@ def test_telemetry_silence_disarms_armed_driver():
     assert state.session_id == 0
 
 
-def test_motor_test_sequence_is_shared_with_joint_mailbox():
+def test_motor_test_respects_per_axis_joint_velocity_limit(monkeypatch):
+    import math
+    import doghead_driver.safety_validator as validator
+    monkeypatch.setattr(validator, 'MOTOR_VELOCITY_TEST_ENABLED', True)
+    limits = dict(DEFAULT_LIMITS)
+    limits['vel_max_rad_s'] = [1.0, 0.5, 2.0]
+    state = DriverSafetyState(limits)
+    state.on_mcu_state(protocol_version=1, boot_id=1, agent_connected=True)
+    ok, session, _ = state.arm()
+    assert ok
+    limit = 0.5 * 60.0 / (2.0 * math.pi)
+    assert state.validate_motor_test_command(1, session, 1, 250, 1, limit - 0.01, 0.0, 0.0, True)[0]
+    ok, reason = state.validate_motor_test_command(1, session, 2, 250, 1, limit + 0.01, 0.0, 0.0, True)
+    assert not ok and 'Joint RPM' in reason
+    assert state.validate_motor_test_command(1, session, 2, 250, 2, limit + 0.01, 0.0, 0.0, True)[0]
+
+
+def test_host_default_speed_limits_do_not_exceed_firmware_motor_rating():
+    import re
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[5]
+    text = (root / 'Firmware/doghead_arm/Application/Inc/motor_parameters.h').read_text(encoding='utf-8')
+    shaft_rpm = float(re.search(r'#define\s+MOTOR_SHAFT_MAX_RPM\s+([0-9.]+)', text).group(1))
+    for axis in range(1, 4):
+        ratio = float(re.search(rf'#define\s+GEAR_RATIO_AXIS{axis}\s+([0-9.]+)', text).group(1))
+        physical_cap = shaft_rpm / ratio * 2.0 * math.pi / 60.0
+        configured = DEFAULT_LIMITS['vel_max_rad_s'][axis - 1]
+        assert 0.0 < physical_cap - configured < 0.00001
+
+
+def test_motor_test_sequence_is_shared_with_joint_mailbox(monkeypatch):
+    import doghead_driver.safety_validator as validator
+    monkeypatch.setattr(validator, 'MOTOR_VELOCITY_TEST_ENABLED', True)
     state = DriverSafetyState()
     state.on_mcu_state(protocol_version=1, boot_id=1, agent_connected=True, now_s=1.0)
     ok, session, _ = state.arm()
@@ -188,6 +242,13 @@ def test_motor_test_sequence_is_shared_with_joint_mailbox():
     assert "Stale sequence" in message
 
 
+def test_motor_velocity_test_disabled_by_default_but_stop_remains_available():
+    state = DriverSafetyState()
+    ok, reason = state.validate_motor_test_command(1, 0, 0, 250, 0, 1.0, 0.0, 0.0, True)
+    assert not ok and 'disabled' in reason
+    assert state.validate_motor_test_command(0, 0, 0, 0, 99, 0.0, 0.0, 0.0, False)[0]
+
+
 def test_arm_epoch_is_not_reused_after_disarm():
     state = DriverSafetyState()
     state.on_mcu_state(protocol_version=1, boot_id=100, agent_connected=True)
@@ -197,6 +258,39 @@ def test_arm_epoch_is_not_reused_after_disarm():
     ok, second, _ = state.arm()
     assert ok and second > first
     assert (first >> SESSION_BOOT_TAG_SHIFT) == 100
+
+
+def test_driver_session_epoch_survives_restart(tmp_path):
+    from types import SimpleNamespace
+    from doghead_driver.driver_node import DogheadDriverNode
+    from doghead_driver.session_epoch_store import SessionEpochStore
+
+    store = SessionEpochStore(str(tmp_path / 'epoch.json'))
+    def make_node():
+        safety = DriverSafetyState()
+        safety.on_mcu_state(protocol_version=1, boot_id=35, agent_connected=True)
+        return SimpleNamespace(safety_state=safety, session_epoch_store=store,
+            protocol_version=1, mcu_session_control_pub=SimpleNamespace(publish=lambda _: None),
+            get_logger=lambda: SimpleNamespace(info=lambda _: None, warn=lambda _: None),
+            _publish_status=lambda: None)
+    node1 = make_node()
+    result1 = DogheadDriverNode._srv_arm(node1, None, SimpleNamespace())
+    assert result1.success
+    first = node1.safety_state.session_id
+    node2 = make_node()
+    result2 = DogheadDriverNode._srv_arm(node2, None, SimpleNamespace())
+    assert result2.success
+    assert node2.safety_state.session_id == first + 1
+    assert store.last_epoch(35) == 2
+    assert store.last_epoch(36) == 0
+
+
+def test_invalid_epoch_store_fails_closed(tmp_path):
+    from doghead_driver.session_epoch_store import SessionEpochStore
+    p = tmp_path / 'epoch.json'
+    p.write_text('{broken', encoding='utf-8')
+    with pytest.raises(ValueError):
+        SessionEpochStore(str(p)).last_epoch(35)
 
 
 def test_state_replay_does_not_refresh_watchdog_or_session():
@@ -306,6 +400,61 @@ def test_canonical_topics_parity():
     assert contract_topics["joint_states"] == "/joint_states"
 
 
+def test_driver_output_sequence_is_shared_across_command_types():
+    from types import SimpleNamespace
+    from doghead_driver.driver_node import DogheadDriverNode
+    from doghead_interfaces.msg import McuJointSetpoint, McuMotorTestCommand
+
+    emitted = []
+    safety = SimpleNamespace(
+        validate_joint_setpoint=lambda **_: (True, 'OK'),
+        validate_motor_test_command=lambda **_: (True, 'OK'),
+        armed=True, session_id=123,
+    )
+    node = SimpleNamespace(
+        safety_state=safety, mcu_out_sequence=42, shadow_mode=False, actuator_enabled=True,
+        mcu_setpoint_pub=SimpleNamespace(publish=lambda msg: emitted.append(msg)),
+        mcu_motor_test_pub=SimpleNamespace(publish=lambda msg: emitted.append(msg)),
+    )
+    joint = McuJointSetpoint()
+    joint.protocol_version = 1
+    joint.session_id = 123
+    joint.sequence = 600
+    joint.valid_for_ms = 150
+    joint.enable_mask = 1
+    DogheadDriverNode._on_command_joint_setpoint(node, joint)
+
+    motor = McuMotorTestCommand()
+    motor.protocol_version = 1
+    motor.session_id = 123
+    motor.sequence = 601
+    motor.valid_for_ms = 150
+    motor.axis = 0
+    motor.enable = True
+    DogheadDriverNode._on_command_motor_test(node, motor)
+    assert [msg.sequence for msg in emitted] == [42, 43]
+    assert node.mcu_out_sequence == 44
+
+
+def test_extra_session_heartbeat_does_not_publish_to_mcu():
+    from types import SimpleNamespace
+    from builtin_interfaces.msg import Time
+    from doghead_driver.driver_node import DogheadDriverNode
+
+    sessions, controls = [], []
+    node = SimpleNamespace(
+        get_clock=lambda: SimpleNamespace(now=lambda: SimpleNamespace(to_msg=lambda: Time())),
+        protocol_version=1, safety_state=SimpleNamespace(session_id=123, armed=True,
+            agent_connected=True, disarm_reason=''),
+        shadow_mode=False, actuator_enabled=True,
+        session_state_pub=SimpleNamespace(publish=sessions.append),
+        mcu_session_control_pub=SimpleNamespace(publish=controls.append),
+    )
+    DogheadDriverNode._publish_session_heartbeat(node)
+    assert len(sessions) == 1 and sessions[0].session_id == 123 and sessions[0].armed
+    assert controls == []
+
+
 def test_driver_node_qos_compatibility():
     """Assert DogheadDriverNode configures Best-Effort QoS for high-rate telemetry topics."""
     import rclpy
@@ -327,6 +476,41 @@ def test_driver_node_qos_compatibility():
         diag_sub = [sub for sub in node.subscriptions if sub.topic_name == '/doghead/mcu/diagnostics'][0]
         assert diag_sub.qos_profile.reliability == QoSReliabilityPolicy.RELIABLE
         assert node.mcu_session_control_pub.qos_profile.reliability == QoSReliabilityPolicy.RELIABLE
+    finally:
+        if node:
+            node.destroy_node()
+        if rclpy.ok():
+            rclpy.shutdown()
+
+
+def test_driver_telemetry_deadline_uses_monotonic_time(monkeypatch):
+    import rclpy
+    from rclpy.clock import ClockType
+    from doghead_driver import driver_node
+    from doghead_interfaces.msg import McuState
+
+    node = None
+    try:
+        rclpy.init()
+        node = driver_node.DogheadDriverNode()
+        assert node.telemetry_clock.clock_type == ClockType.STEADY_TIME
+        now = [100.0]
+        monkeypatch.setattr(driver_node.time, 'monotonic', lambda: now[0])
+        telemetry = McuState()
+        telemetry.protocol_version = 1
+        telemetry.boot_id = 1
+        telemetry.agent_connected = True
+        telemetry.state_sequence = 1
+        telemetry.uptime_ms = 1
+        node._on_mcu_state(telemetry)
+        assert node.safety_state.arm()[0]
+        now[0] = 100.4
+        node._check_telemetry_timeout()
+        assert node.safety_state.armed
+        now[0] = 100.6
+        node._check_telemetry_timeout()
+        assert not node.safety_state.armed
+        assert 'Telemetry silence' in node.safety_state.disarm_reason
     finally:
         if node:
             node.destroy_node()

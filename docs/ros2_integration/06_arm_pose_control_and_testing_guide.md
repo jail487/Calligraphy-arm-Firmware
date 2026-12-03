@@ -17,7 +17,7 @@
    microros-agent-bridge (micro-ROS Agent + socat PTY) ◀───────┘
        │ DDS 主題傳輸
        ▼
-   ros2-dev 容器 (arm_calibration_tuner.py / kinematic_feedback_control.py)
+   ros2-dev 容器 (arm_calibration_tuner.py / draw_calibration_square.py / draw_calligraphy_yong.py)
 ```
 
 ---
@@ -107,19 +107,6 @@ python3 /workspace/Software/ros2_ws/arm_calibration_tuner.py
 - `w 2` / `f 0.5`：自訂單次步長（如向前 2 cm、向下 0.5 cm）
 - `goto 16 6`：指定直達絕對座標（$X=16\text{ cm}, Z=6\text{ cm}$）
 - `b` 或 `q`：返回主選單
-
----
-
-### 🦾 腳本 B：全手臂三軸閉環空間姿態主控台
-
-當底座旋轉軸（J3）連線就緒，欲進行完整三維空間 $(X, Y, Z)$ 姿態控制時使用：
-
-```bash
-python3 /workspace/Software/ros2_ws/kinematic_feedback_control.py
-```
-
-- **Joint PTP 模式**：分別指定 J1（大臂）、J2（小臂）、J3（基座）的目標角度。
-- **Cartesian PTP 模式**：輸入空間座標 $(X, Y, Z)$，系統自動使用五次多項式平滑曲線（Quintic PVA）規劃軌跡並平順運轉。
 
 ---
 

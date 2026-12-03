@@ -604,8 +604,11 @@ void HAL_UART_MspInit(UART_HandleTypeDef* huart)
     HAL_NVIC_SetPriority(DMA1_Stream6_IRQn, 6, 0);
     HAL_NVIC_EnableIRQ(DMA1_Stream6_IRQn);
 
-    /* USART2 interrupt Init: Enforce priority 6 for USART2 RXNE IRQ ring producer and DMA TX completion */
-    HAL_NVIC_SetPriority(USART2_IRQn, 6, 0);
+    /* RXNE ring producer does not call FreeRTOS APIs. Run above BASEPRI's
+       syscall threshold so task critical sections cannot mask RX for an
+       entire 460800-baud byte. HAL UART callbacks on this path must remain
+       free of FreeRTOS API calls. DMA IRQs retain RTOS-safe priority 6. */
+    HAL_NVIC_SetPriority(USART2_IRQn, 4, 0);
     HAL_NVIC_EnableIRQ(USART2_IRQn);
     /* USER CODE END USART2_MspInit 1 */
 

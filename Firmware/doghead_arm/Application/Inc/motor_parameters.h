@@ -42,6 +42,15 @@ extern "C" {
 
 #define ROBOT_AXIS_COUNT            3
 
+/* Motor rating is at the motor shaft; control commands are output-shaft RPM. */
+#define MOTOR_SHAFT_MAX_RPM         5000
+#define JOINT_MAX_RPM_AXIS1          ((float)MOTOR_SHAFT_MAX_RPM / GEAR_RATIO_AXIS1)
+#define JOINT_MAX_RPM_AXIS2          ((float)MOTOR_SHAFT_MAX_RPM / GEAR_RATIO_AXIS2)
+#define JOINT_MAX_RPM_AXIS3          ((float)MOTOR_SHAFT_MAX_RPM / GEAR_RATIO_AXIS3)
+#define JOINT_MAX_RPM_ALL_AXES       ((JOINT_MAX_RPM_AXIS1 < JOINT_MAX_RPM_AXIS2) \
+    ? ((JOINT_MAX_RPM_AXIS1 < JOINT_MAX_RPM_AXIS3) ? JOINT_MAX_RPM_AXIS1 : JOINT_MAX_RPM_AXIS3) \
+    : ((JOINT_MAX_RPM_AXIS2 < JOINT_MAX_RPM_AXIS3) ? JOINT_MAX_RPM_AXIS2 : JOINT_MAX_RPM_AXIS3))
+
 /**
  * @struct AxisMechanicalParams_t
  * @brief Structure holding named per-axis mechanical parameters.

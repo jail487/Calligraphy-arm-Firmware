@@ -1,0 +1,18 @@
+{
+  "source_image": "teammate_s0_reference_plot.png",
+  "gray_region_interpretation": "visualization envelope; semantics and physical ink equivalence unconfirmed",
+  "target_roi_xyxy": [
+    345,
+    410,
+    404,
+    530
+  ],
+  "target_valid_rows": 40,
+  "target_median_width_px": 37.0,
+  "target_character_height_px_estimate": 552,
+  "target_width_over_height": 0.06702898550724638,
+  "actual_median_width_px": 25.0,
+  "actual_character_height_px_estimate": 750,
+  "actual_width_over_height": 0.03333333333333333,
+  "limitations": "Manual selection; colored line overwritten by span between gray boundaries; plot axes not image registration; photo perspective and placement uncorrected; visual gray envelope is not verified ground-truth ink; size estimates are approximate."
+}

@@ -1,0 +1,130 @@
+[
+  {
+    "row": 1,
+    "column": 1,
+    "speed_mm_s": 8,
+    "ink_bbox_px": [
+      106,
+      415,
+      253,
+      777
+    ],
+    "hook_horizontal_extent_px": 59.0,
+    "hook_extent_over_stroke_height": 0.163,
+    "stroke_height_px": 362,
+    "valid_after_visual_review": true,
+    "limitations": "Unrectified image; manual ROI and grayscale threshold; width/curvature/paper tilt affect proxy; not actual hook length."
+  },
+  {
+    "row": 1,
+    "column": 2,
+    "speed_mm_s": 4,
+    "ink_bbox_px": [
+      376,
+      411,
+      515,
+      788
+    ],
+    "hook_horizontal_extent_px": 54.0,
+    "hook_extent_over_stroke_height": 0.1432,
+    "stroke_height_px": 377,
+    "valid_after_visual_review": true,
+    "limitations": "Unrectified image; manual ROI and grayscale threshold; width/curvature/paper tilt affect proxy; not actual hook length."
+  },
+  {
+    "row": 1,
+    "column": 3,
+    "speed_mm_s": 8,
+    "ink_bbox_px": [
+      641,
+      417,
+      779,
+      789
+    ],
+    "hook_horizontal_extent_px": 52.0,
+    "hook_extent_over_stroke_height": 0.1398,
+    "stroke_height_px": 372,
+    "valid_after_visual_review": true,
+    "limitations": "Unrectified image; manual ROI and grayscale threshold; width/curvature/paper tilt affect proxy; not actual hook length."
+  },
+  {
+    "row": 1,
+    "column": 4,
+    "speed_mm_s": 4,
+    "ink_bbox_px": [
+      921,
+      416,
+      1060,
+      791
+    ],
+    "hook_horizontal_extent_px": 43.0,
+    "hook_extent_over_stroke_height": 0.1147,
+    "stroke_height_px": 375,
+    "valid_after_visual_review": true,
+    "limitations": "Unrectified image; manual ROI and grayscale threshold; width/curvature/paper tilt affect proxy; not actual hook length."
+  },
+  {
+    "row": 2,
+    "column": 1,
+    "speed_mm_s": 4,
+    "ink_bbox_px": [
+      80,
+      908,
+      211,
+      1329
+    ],
+    "hook_horizontal_extent_px": 50.0,
+    "hook_extent_over_stroke_height": 0.1188,
+    "stroke_height_px": 421,
+    "valid_after_visual_review": false,
+    "limitations": "Unrectified image; manual ROI and grayscale threshold; width/curvature/paper tilt affect proxy; not actual hook length."
+  },
+  {
+    "row": 2,
+    "column": 2,
+    "speed_mm_s": 8,
+    "ink_bbox_px": [
+      350,
+      915,
+      481,
+      1312
+    ],
+    "hook_horizontal_extent_px": 54.5,
+    "hook_extent_over_stroke_height": 0.1373,
+    "stroke_height_px": 397,
+    "valid_after_visual_review": true,
+    "limitations": "Unrectified image; manual ROI and grayscale threshold; width/curvature/paper tilt affect proxy; not actual hook length."
+  },
+  {
+    "row": 2,
+    "column": 3,
+    "speed_mm_s": 4,
+    "ink_bbox_px": [
+      610,
+      907,
+      756,
+      1314
+    ],
+    "hook_horizontal_extent_px": 51.0,
+    "hook_extent_over_stroke_height": 0.1253,
+    "stroke_height_px": 407,
+    "valid_after_visual_review": true,
+    "limitations": "Unrectified image; manual ROI and grayscale threshold; width/curvature/paper tilt affect proxy; not actual hook length."
+  },
+  {
+    "row": 2,
+    "column": 4,
+    "speed_mm_s": 8,
+    "ink_bbox_px": [
+      898,
+      905,
+      1051,
+      1287
+    ],
+    "hook_horizontal_extent_px": 24.0,
+    "hook_extent_over_stroke_height": 0.0628,
+    "stroke_height_px": 382,
+    "valid_after_visual_review": false,
+    "limitations": "Unrectified image; manual ROI and grayscale threshold; width/curvature/paper tilt affect proxy; not actual hook length."
+  }
+]

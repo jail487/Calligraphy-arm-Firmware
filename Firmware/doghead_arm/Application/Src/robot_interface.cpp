@@ -1,6 +1,7 @@
 #include "robot_interface.h"
 #include "robot_config.h"
 #include "trajectory_planner.h"
+#include "safety_manager.h"
 #include <cmath>
 #include <cstring>
 
@@ -153,6 +154,12 @@ extern "C" bool RobotInterface_ValidateCommand(
 
     // 6. Mode-specific & field validity checks
     if (cmd->control_mode == CONTROL_MODE_MOTOR_VELOCITY_TEST) {
+#if (MOTOR_VELOCITY_TEST_ENABLED == 0)
+        if (cmd->motor_test.enable) {
+            *reason = CMD_REJECT_MODE_DISABLED;
+            return false;
+        }
+#endif
         if (cmd->motor_test.axis >= 3U) {
             *reason = CMD_REJECT_OUT_OF_BOUNDS_AXIS_OR_MASK;
             return false;
@@ -161,6 +168,12 @@ extern "C" bool RobotInterface_ValidateCommand(
             !std::isfinite(cmd->motor_test.requested_accel_rpm_s) ||
             !std::isfinite(cmd->motor_test.requested_jerk_rpm_s2)) {
             *reason = CMD_REJECT_NON_FINITE_PARAM;
+            return false;
+        }
+        const float max_joint_rpm[3] = {JOINT_MAX_RPM_AXIS1, JOINT_MAX_RPM_AXIS2, JOINT_MAX_RPM_AXIS3};
+        if (cmd->motor_test.enable &&
+            std::fabs(cmd->motor_test.target_motor_rpm) > max_joint_rpm[cmd->motor_test.axis]) {
+            *reason = CMD_REJECT_SPEED_LIMIT;
             return false;
         }
     } else if (cmd->control_mode == CONTROL_MODE_JOINT_PVA) {
@@ -189,12 +202,17 @@ extern "C" bool RobotInterface_ValidateCommand(
             return false;
         }
     } else if (cmd->test_mode == 1) {
+#if (MOTOR_VELOCITY_TEST_ENABLED == 0)
+        *reason = CMD_REJECT_MODE_DISABLED;
+        return false;
+#endif
         if (cmd->test_axis >= 3U) {
             *reason = CMD_REJECT_OUT_OF_BOUNDS_AXIS_OR_MASK;
             return false;
         }
-        if (cmd->test_rpm < -500 || cmd->test_rpm > 500) {
-            *reason = CMD_REJECT_NON_FINITE_PARAM;
+        const float max_joint_rpm[3] = {JOINT_MAX_RPM_AXIS1, JOINT_MAX_RPM_AXIS2, JOINT_MAX_RPM_AXIS3};
+        if (std::fabs((float)cmd->test_rpm) > max_joint_rpm[cmd->test_axis]) {
+            *reason = CMD_REJECT_SPEED_LIMIT;
             return false;
         }
     }
@@ -203,12 +221,15 @@ extern "C" bool RobotInterface_ValidateCommand(
 }
 
 extern "C" bool RobotInterface_ValidateAndSetCommand(const RobotCommand_t* cmd, CommandRejectionReason_t* out_reason) {
-    if (!cmd || !command_queue) return false;
+    // All actual producers are tasks.  The sequence/session transaction below
+    // uses task critical sections and must not be invoked from an ISR.
+    if (!cmd || !command_queue || __get_IPSR() != 0U) return false;
 
-    uint32_t active_session = RobotInterface_GetSessionId();
+    taskENTER_CRITICAL();
+    uint32_t active_session = g_session_id;
     CommandRejectionReason_t reason = CMD_REJECT_NONE;
 
-    bool valid = RobotInterface_ValidateCommand(
+    bool valid = (cmd->control_mode == CONTROL_MODE_STOP || RobotSafety_CanArmSession()) && RobotInterface_ValidateCommand(
         cmd,
         active_session,
         g_last_accepted_sequence,
@@ -216,34 +237,28 @@ extern "C" bool RobotInterface_ValidateAndSetCommand(const RobotCommand_t* cmd, 
         &reason
     );
 
+    if (!valid && reason == CMD_REJECT_NONE) reason = CMD_REJECT_SESSION_MISMATCH;
     if (out_reason) {
         *out_reason = reason;
     }
 
     if (!valid) {
+        taskEXIT_CRITICAL();
         RobotInterface_RecordRejection(reason);
         return false;
     }
 
-    taskENTER_CRITICAL();
     g_last_accepted_sequence = cmd->sequence;
     g_has_accepted_sequence = true;
     g_diagnostics.last_accepted_sequence = cmd->sequence;
     g_diagnostics.last_rejection_reason = CMD_REJECT_NONE;
-    taskEXIT_CRITICAL();
 
     RobotCommandEnvelope_t env;
     memcpy(&env.command, cmd, sizeof(RobotCommand_t));
 
-    if (__get_IPSR() != 0) {
-        BaseType_t xHigherPriorityTaskWoken = pdFALSE;
-        env.received_at = xTaskGetTickCountFromISR();
-        xQueueOverwriteFromISR(command_queue, &env, &xHigherPriorityTaskWoken);
-        portYIELD_FROM_ISR(xHigherPriorityTaskWoken);
-    } else {
-        env.received_at = xTaskGetTickCount();
-        xQueueOverwrite(command_queue, &env);
-    }
+    env.received_at = xTaskGetTickCount();
+    xQueueOverwrite(command_queue, &env);
+    taskEXIT_CRITICAL();
 
     return true;
 }
@@ -319,6 +334,8 @@ extern "C" void RobotInterface_RecordRejection(CommandRejectionReason_t reason) 
         case CMD_REJECT_NON_FINITE_PARAM:
         case CMD_REJECT_OUT_OF_BOUNDS_AXIS_OR_MASK:
         case CMD_REJECT_UNSUPPORTED_MODE:
+        case CMD_REJECT_SPEED_LIMIT:
+        case CMD_REJECT_MODE_DISABLED:
             g_diagnostics.invalid_command_total++;
             break;
         case CMD_REJECT_SESSION_MISMATCH:

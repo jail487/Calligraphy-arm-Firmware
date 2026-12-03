@@ -1,0 +1,80 @@
+{
+  "note": "Geometric screen only, original XY, X=0 Y=200, no dynamic or physical correction; reversal threshold 0.3 degree, confirmation index is later than true turn.",
+  "strokes": [
+    {
+      "stroke": 1,
+      "points": 33,
+      "depth_min_mm": -0.0,
+      "depth_max_mm": 3.172,
+      "fraction_depth_over_2": 0.5454545454545454,
+      "j3_range_deg": [
+        89.829,
+        91.767
+      ],
+      "j3_reversals_threshold_0_3deg": []
+    },
+    {
+      "stroke": 2,
+      "points": 127,
+      "depth_min_mm": -0.0,
+      "depth_max_mm": 9.651,
+      "fraction_depth_over_2": 0.7795275590551181,
+      "j3_range_deg": [
+        90.346,
+        94.095
+      ],
+      "j3_reversals_threshold_0_3deg": [
+        {
+          "step": 134,
+          "confirmed_reversal_deg": 0.38
+        }
+      ]
+    },
+    {
+      "stroke": 3,
+      "points": 93,
+      "depth_min_mm": -0.0,
+      "depth_max_mm": 7.222,
+      "fraction_depth_over_2": 0.5913978494623656,
+      "j3_range_deg": [
+        93.038,
+        98.735
+      ],
+      "j3_reversals_threshold_0_3deg": [
+        {
+          "step": 202,
+          "confirmed_reversal_deg": 0.307
+        }
+      ]
+    },
+    {
+      "stroke": 4,
+      "points": 50,
+      "depth_min_mm": -0.0,
+      "depth_max_mm": 4.792,
+      "fraction_depth_over_2": 0.56,
+      "j3_range_deg": [
+        85.682,
+        89.255
+      ],
+      "j3_reversals_threshold_0_3deg": [
+        {
+          "step": 270,
+          "confirmed_reversal_deg": 0.349
+        }
+      ]
+    },
+    {
+      "stroke": 5,
+      "points": 100,
+      "depth_min_mm": -0.0,
+      "depth_max_mm": 6.074,
+      "fraction_depth_over_2": 0.67,
+      "j3_range_deg": [
+        81.077,
+        89.982
+      ],
+      "j3_reversals_threshold_0_3deg": []
+    }
+  ]
+}

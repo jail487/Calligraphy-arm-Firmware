@@ -10,16 +10,18 @@ SESSION_EPOCH_MASK = 0x0000FFFF
 DEFAULT_MAX_TTL_MS = 1000
 DEFAULT_VALID_FOR_MS = 250
 NUM_JOINTS = 3
+MOTOR_VELOCITY_TEST_ENABLED = False
 DEFAULT_JOINT_NAMES = ["joint1", "joint2", "joint3"]
 
 # Hard Safety Limits for Host-Side Driver
 DEFAULT_LIMITS = {
     "pos_min_rad": [1.3962634, 0.0, -3.1415927],
     "pos_max_rad": [3.1415927, 3.1415927, 3.1415927],
-    "vel_max_rad_s": [4.593, 4.593, 4.593],
+    # Rounded downward from 5000 motor RPM / 114 gearing, in joint rad/s.
+    "vel_max_rad_s": [4.59297, 4.59297, 4.59297],
     "accel_max_rad_s2": [15.0, 15.0, 15.0],
-    # Cap on joint/output-shaft RPM in Motor Test mode (NOT motor shaft RPM).
-    # Gear ratio is applied once inside the MCU firmware driver.
+    # Legacy additional cap in joint/output-shaft RPM.  Motor-test commands
+    # must also obey the selected axis's configured velocity limit below.
     "bringup_motor_rpm_max": 5000.0,
 }
 
@@ -114,7 +116,7 @@ class DriverSafetyState:
         self.armed = False
         self.session_id = 0
         self._session_epoch = 0
-        self.last_sequence = 0
+        self.last_sequence = None
         self.agent_connected = False
         self.last_boot_id = 0
         self.last_reconnect_total = 0
@@ -142,7 +144,7 @@ class DriverSafetyState:
             self._session_epoch = 1
             epoch = 1
         self.session_id = ((self.last_boot_id & 0xFFFF) << SESSION_BOOT_TAG_SHIFT) | epoch
-        self.last_sequence = 0
+        self.last_sequence = None
         self.armed = True
         self.disarm_reason = ""
         return True, self.session_id, f"Armed with session_id {self.session_id}"
@@ -151,7 +153,7 @@ class DriverSafetyState:
         """Disarm the driver and invalidate active session."""
         self.armed = False
         self.session_id = 0
-        self.last_sequence = 0
+        self.last_sequence = None
         self.disarm_reason = reason
 
     def stop(self, reason: str = "Requested stop"):
@@ -277,11 +279,8 @@ class DriverSafetyState:
             return False, ver_msg
 
         # 3. Sequence check
-        if self.last_sequence != 0 and sequence != 0 and not is_sequence_newer(sequence, self.last_sequence):
-            if sequence <= 5:
-                self.last_sequence = 0
-            else:
-                return False, f"Stale sequence: {sequence} <= last accepted {self.last_sequence}"
+        if self.last_sequence is not None and not is_sequence_newer(sequence, self.last_sequence):
+            return False, f"Stale sequence: {sequence} after last accepted {self.last_sequence}"
 
         # 4. TTL check
         ttl_ok, ttl_msg = validate_ttl(valid_for_ms, self.max_ttl_ms)
@@ -335,6 +334,9 @@ class DriverSafetyState:
         if not enable:
             return True, "OK: motor-test safety stop"
 
+        if not MOTOR_VELOCITY_TEST_ENABLED:
+            return False, "Motor velocity test disabled pending safety validation"
+
         if not self.armed and enable:
             return False, f"Driver is DISARMED ({self.disarm_reason})"
         if session_id != 0 and session_id != self.session_id and enable:
@@ -351,18 +353,16 @@ class DriverSafetyState:
         if axis not in (0, 1, 2):
             return False, f"Invalid test axis: {axis} (must be 0, 1, or 2)"
 
-        if enable and self.last_sequence != 0 and sequence != 0 and not is_sequence_newer(sequence, self.last_sequence):
-            if sequence <= 5:
-                self.last_sequence = 0
-            else:
-                return False, f"Stale sequence: {sequence} <= last accepted {self.last_sequence}"
+        if enable and self.last_sequence is not None and not is_sequence_newer(sequence, self.last_sequence):
+            return False, f"Stale sequence: {sequence} after last accepted {self.last_sequence}"
 
         if not (is_finite_number(target_motor_rpm) and is_finite_number(requested_accel) and is_finite_number(requested_jerk)):
             return False, "Non-finite value (NaN/Inf) detected in motor test command"
 
-        max_rpm = self.limits.get("bringup_motor_rpm_max", 150.0)
+        max_rpm = min(self.limits["bringup_motor_rpm_max"],
+                      self.limits["vel_max_rad_s"][axis] * 60.0 / (2.0 * math.pi))
         if abs(target_motor_rpm) > max_rpm:
-            return False, f"Bringup motor RPM {target_motor_rpm} exceeds hard cap {max_rpm}"
+            return False, f"Joint RPM {target_motor_rpm} exceeds axis {axis + 1} cap {max_rpm:.3f}"
 
         # Motor test and Joint PVA share the MCU mailbox sequence epoch.  A
         # stop does not advance that epoch, so a later valid command still

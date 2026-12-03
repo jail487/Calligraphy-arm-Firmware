@@ -1,0 +1,11 @@
+{
+  "source": "tmp\\rl_yong_s0_76513943.csv",
+  "source_sha256": "76513943291a27cea86cf5af0ea939c32df1ed3dcb2ef99fe0797ba97521fa6f",
+  "output_sha256": "20089f8035cb59afc36a81b183214ba1ef26dac0c0806ab1fdbbe114f26b08bb",
+  "max_original_depth_mm": 9.651,
+  "target_max_mm": 4,
+  "scale": 0.41446482229820747,
+  "modified_column": "z_mm only",
+  "remaining_depth_fields": "source metadata; not rescaled",
+  "status": "offline candidate; physical safety unverified"
+}

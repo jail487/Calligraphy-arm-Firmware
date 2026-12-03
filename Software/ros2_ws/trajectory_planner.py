@@ -82,7 +82,7 @@ class TrajectoryPlanner:
                 return {'x_cm': x, 'y_cm': y, 'z_cm': z, 'type': pts[i]['type']}
         return pts[-1]
 
-    def plan_segment(self, segment_pts, vmax, amax, kin_solver):
+    def plan_segment(self, segment_pts, vmax, amax, kin_solver, strict=False):
         """對單一連續筆劃進行 50Hz PVA 規劃"""
         # 計算總距離
         total_dist = 0.0
@@ -102,8 +102,11 @@ class TrajectoryPlanner:
             spat = self._interpolate_spatial(segment_pts, p['s'])
             
             # IK 解算 (需要公尺)
-            ok, joints, _ = kin_solver.inverse_kinematics(spat['x_cm']/100.0, spat['y_cm']/100.0, spat['z_cm']/100.0)
-            if not ok: continue
+            ok, joints, reason = kin_solver.inverse_kinematics(spat['x_cm']/100.0, spat['y_cm']/100.0, spat['z_cm']/100.0)
+            if not ok:
+                if strict:
+                    raise ValueError(f"Unreachable trajectory point {spat}: {reason}")
+                continue
                 
             trajectory_50hz.append({
                 't': p['t'],
@@ -130,7 +133,7 @@ class TrajectoryPlanner:
 
         return trajectory_50hz
 
-    def plan_full_trajectory(self, physical_trajectory, kin_solver, v_write=2.0, v_travel=4.0, a_write=8.0, a_travel=12.0):
+    def plan_full_trajectory(self, physical_trajectory, kin_solver, v_write=2.0, v_travel=4.0, a_write=8.0, a_travel=12.0, strict=False):
         """
         將路徑切分為連續段落：段落銜接處空間位置嚴格連續，
         確保在原點垂直抬升至空中高度後才進行水平移動。
@@ -164,7 +167,7 @@ class TrajectoryPlanner:
             vmax = v_write if seg_type == 'write' else v_travel
             amax = a_write if seg_type == 'write' else a_travel
 
-            pva = self.plan_segment(seg, vmax=vmax, amax=amax, kin_solver=kin_solver)
+            pva = self.plan_segment(seg, vmax=vmax, amax=amax, kin_solver=kin_solver, strict=strict)
             if not pva:
                 continue
 

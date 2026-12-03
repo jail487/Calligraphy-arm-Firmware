@@ -1,0 +1,9 @@
+{
+  "source": "C:\\Users\\jacks\\Downloads\\rl_multi_m2_10M_waypoints.csv",
+  "source_sha256": "807661f8149e357906cdb558a22c886f9a20b3465aa15b96750bba81e6bb7592",
+  "output_sha256": "7192de28c05b4ad7ad458f1ac899ecdeaa822b5e01cbaf1268c7dcde074d4060",
+  "max_original_depth_mm": 5.062,
+  "formula": "z_mm_new = z_mm_original * 9 / max_original_depth_mm",
+  "other_fields": "unchanged; other depth-related fields retain original metadata",
+  "status": "offline candidate"
+}

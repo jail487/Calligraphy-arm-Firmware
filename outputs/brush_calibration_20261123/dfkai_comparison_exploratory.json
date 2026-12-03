@@ -1,0 +1,29 @@
+{
+  "reference": "C:/Windows/Fonts/kaiu.ttf; DFKai-SB Regular, glyph U+6C38",
+  "method": "local manually selected stem midsections, gray<90, every 5 px; manually defined whole-character vertical extent; no perspective registration",
+  "sample": {
+    "roi_xyxy": [
+      480,
+      930,
+      585,
+      1160
+    ],
+    "n_rows": 46,
+    "median_ink_width_px": 25.0,
+    "character_bbox_height_px": 750,
+    "width_over_char_height": 0.03333333333333333
+  },
+  "reference_font": {
+    "roi_xyxy": [
+      460,
+      500,
+      565,
+      655
+    ],
+    "n_rows": 31,
+    "median_ink_width_px": 44.0,
+    "character_bbox_height_px": 686,
+    "width_over_char_height": 0.0641399416909621
+  },
+  "warning": "Exploratory normalized image-space ratio; paper perspective, red grid, lighting, font shape and manual crop affect it; not independent calibration and not a universal calligraphy standard."
+}

@@ -1,0 +1,103 @@
+{
+  "source": "outputs\\brush_calibration_20261123\\yong_s0_depth_boost_0_10.csv",
+  "center_robot_xy_mm": [
+    0,
+    200
+  ],
+  "contact_axis_z_mm": -29,
+  "preload_deg": 2,
+  "max_depth_mm": 10,
+  "stroke_map": [
+    {
+      "sheet_row": 1,
+      "sheet_column": 1,
+      "mode": "normal",
+      "stroke": 1,
+      "center_paper_mm": [
+        -43,
+        -25.0
+      ],
+      "speed_mm_s": 8
+    },
+    {
+      "sheet_row": 1,
+      "sheet_column": 3,
+      "mode": "normal",
+      "stroke": 2,
+      "center_paper_mm": [
+        14,
+        -25.0
+      ],
+      "speed_mm_s": 8
+    },
+    {
+      "sheet_row": 2,
+      "sheet_column": 2,
+      "mode": "normal",
+      "stroke": 3,
+      "center_paper_mm": [
+        -14,
+        25.0
+      ],
+      "speed_mm_s": 8
+    },
+    {
+      "sheet_row": 2,
+      "sheet_column": 4,
+      "mode": "normal",
+      "stroke": 4,
+      "center_paper_mm": [
+        43,
+        25.0
+      ],
+      "speed_mm_s": 8
+    },
+    {
+      "sheet_row": 1,
+      "sheet_column": 2,
+      "mode": "slow",
+      "stroke": 1,
+      "center_paper_mm": [
+        -14,
+        -25.0
+      ],
+      "speed_mm_s": 4
+    },
+    {
+      "sheet_row": 1,
+      "sheet_column": 4,
+      "mode": "slow",
+      "stroke": 2,
+      "center_paper_mm": [
+        43,
+        -25.0
+      ],
+      "speed_mm_s": 4
+    },
+    {
+      "sheet_row": 2,
+      "sheet_column": 1,
+      "mode": "slow",
+      "stroke": 3,
+      "center_paper_mm": [
+        -43,
+        25.0
+      ],
+      "speed_mm_s": 4
+    },
+    {
+      "sheet_row": 2,
+      "sheet_column": 3,
+      "mode": "slow",
+      "stroke": 4,
+      "center_paper_mm": [
+        14,
+        25.0
+      ],
+      "speed_mm_s": 4
+    }
+  ],
+  "execution": "normal group then slow group, not temporally interleaved",
+  "limitation": "different pose and sequential groups confound speed, location, and ink depletion",
+  "note": "offline candidate only; do not move until preflight and operator ready"
+}

@@ -1,4 +1,7 @@
+import time
+
 import rclpy
+from rclpy.clock import Clock, ClockType
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, QoSReliabilityPolicy
 from sensor_msgs.msg import JointState
@@ -22,6 +25,7 @@ from doghead_driver.safety_validator import (
     EXPECTED_PROTOCOL_VERSION,
     validate_limits
 )
+from doghead_driver.session_epoch_store import SessionEpochStore
 
 
 class DogheadDriverNode(Node):
@@ -48,6 +52,7 @@ class DogheadDriverNode(Node):
         self.declare_parameter('shadow_mode', False)      # Default: False (Direct mode)
         self.declare_parameter('actuator_enabled', True)  # Default: True (Actuator output enabled)
         self.declare_parameter('telemetry_timeout_ms', 500)
+        self.declare_parameter('session_epoch_file', '~/.ros/doghead_session_epoch.json')
         for limit_name, default_value in DEFAULT_LIMITS.items():
             self.declare_parameter(f'limits.{limit_name}', default_value)
 
@@ -67,6 +72,7 @@ class DogheadDriverNode(Node):
 
         # Initialize safety state machine from the resolved bringup YAML.
         self.safety_state = DriverSafetyState(self.limits, max_ttl_ms=self.max_ttl_ms)
+        self.session_epoch_store = SessionEpochStore(self.get_parameter('session_epoch_file').value)
 
         # QoS Profiles
         best_effort_qos = QoSProfile(depth=10, reliability=QoSReliabilityPolicy.BEST_EFFORT)
@@ -98,13 +104,18 @@ class DogheadDriverNode(Node):
         self.stop_srv = self.create_service(
             Trigger, '/doghead/driver/stop', self._srv_stop)
 
-        # Timer for periodic status publishing (1 Hz)
+        # ROS clients need a more frequent session heartbeat than the 1 Hz
+        # status/MCU heartbeat, while avoiding extra reliable UART traffic.
         self.status_timer = self.create_timer(1.0, self._publish_status)
+        self.session_heartbeat_timer = self.create_timer(0.2, self._publish_session_heartbeat)
         # State telemetry is 50 Hz; a 500 ms silence budget gives margin for
         # transport jitter while still failing closed automatically.
+        # Safety deadlines must not follow wall-clock corrections.
+        self.telemetry_clock = Clock(clock_type=ClockType.STEADY_TIME)
         self.telemetry_timeout_timer = self.create_timer(
             max(0.05, self.telemetry_timeout_s / 4.0),
-            self._check_telemetry_timeout
+            self._check_telemetry_timeout,
+            clock=self.telemetry_clock,
         )
 
         self.mcu_out_sequence = 1
@@ -123,7 +134,7 @@ class DogheadDriverNode(Node):
             # diagnostics baseline instead of resetting it to zero at 50 Hz.
             reconnect_total=self.safety_state.last_reconnect_total,
             fault_code=msg.fault_code,
-            now_s=self.get_clock().now().nanoseconds / 1e9,
+            now_s=time.monotonic(),
             state_sequence=msg.state_sequence,
             uptime_ms=msg.uptime_ms,
         )
@@ -175,7 +186,7 @@ class DogheadDriverNode(Node):
 
     def _check_telemetry_timeout(self):
         ok, reason = self.safety_state.check_telemetry_timeout(
-            now_s=self.get_clock().now().nanoseconds / 1e9,
+            now_s=time.monotonic(),
             timeout_s=self.telemetry_timeout_s,
         )
         if not ok:
@@ -203,7 +214,11 @@ class DogheadDriverNode(Node):
         out_msg = McuJointSetpoint()
         out_msg.protocol_version = msg.protocol_version
         out_msg.session_id = self.safety_state.session_id
-        out_msg.sequence = msg.sequence
+        # Joint PVA and motor-test commands share a single MCU mailbox.
+        # Their incoming producer sequences need not be the same, so assign
+        # both output topics from the same driver-owned sequence stream.
+        out_msg.sequence = self.mcu_out_sequence
+        self.mcu_out_sequence = (self.mcu_out_sequence + 1) & 0xFFFFFFFF
         out_msg.valid_for_ms = msg.valid_for_ms
 
         # Two-Key Hard Gate check for physical actuator output
@@ -268,7 +283,26 @@ class DogheadDriverNode(Node):
 
     def _srv_arm(self, request, response):
         """Service callback to ARM the driver."""
+        if self.safety_state.armed:
+            response.success = False
+            response.message = 'Driver is already armed; disarm before opening a new session'
+            return response
+        try:
+            self.safety_state._session_epoch = self.session_epoch_store.last_epoch(self.safety_state.last_boot_id)
+        except (OSError, ValueError) as exc:
+            self.safety_state.disarm('Cannot read saved session epoch')
+            response.success = False
+            response.message = f'Cannot read saved session epoch: {exc}'
+            return response
         success, session_id, msg = self.safety_state.arm()
+        if success:
+            try:
+                self.session_epoch_store.save(self.safety_state.last_boot_id, session_id & 0xFFFF)
+            except (OSError, ValueError) as exc:
+                self.safety_state.disarm('Cannot persist session epoch')
+                response.success = False
+                response.message = f'Cannot persist session epoch: {exc}'
+                return response
         response.success = success
         response.message = msg
         if success:
@@ -327,7 +361,16 @@ class DogheadDriverNode(Node):
         msg_str.data = status_str
         self.status_pub.publish(msg_str)
 
-        # 2. Publish DriverSessionState message for motion node session handoff
+        self._publish_session_heartbeat()
+
+        control_msg = McuSessionControl()
+        control_msg.protocol_version = self.protocol_version
+        control_msg.session_id = self.safety_state.session_id
+        control_msg.armed = self.safety_state.armed
+        self.mcu_session_control_pub.publish(control_msg)
+
+    def _publish_session_heartbeat(self):
+        """Publish ROS session liveness without adding MCU UART traffic."""
         sess_msg = DriverSessionState()
         sess_msg.header.stamp = self.get_clock().now().to_msg()
         sess_msg.protocol_version = self.protocol_version
@@ -338,12 +381,6 @@ class DogheadDriverNode(Node):
         sess_msg.actuator_enabled = self.actuator_enabled
         sess_msg.disarm_reason = self.safety_state.disarm_reason or "OK"
         self.session_state_pub.publish(sess_msg)
-
-        control_msg = McuSessionControl()
-        control_msg.protocol_version = self.protocol_version
-        control_msg.session_id = self.safety_state.session_id
-        control_msg.armed = self.safety_state.armed
-        self.mcu_session_control_pub.publish(control_msg)
 
 
 def main(args=None):

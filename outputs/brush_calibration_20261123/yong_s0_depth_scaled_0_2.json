@@ -1,0 +1,10 @@
+{
+  "source": "tmp\\rl_yong_s0_76513943.csv",
+  "source_sha256": "76513943291a27cea86cf5af0ea939c32df1ed3dcb2ef99fe0797ba97521fa6f",
+  "output_sha256": "27de1c28b11b06b3c233ab85904920e46e76489d1b76d04bbdc570ce6de6bd1f",
+  "max_original_depth_mm": 9.651,
+  "output_max_depth_mm": 2,
+  "scale_factor": 0.20723241114910373,
+  "scope": "Only z_mm rescaled; x_mm/y_mm/stroke/step preserved; z_px, dz_px, rewards and other source metadata are unmodified and describe original source, not scaled data.",
+  "status": "offline candidate; no physical test and no assertion of safety or quality"
+}

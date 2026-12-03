@@ -1,0 +1,10 @@
+{
+  "source": "tmp\\rl_yong_s0_76513943.csv",
+  "source_sha256": "76513943291a27cea86cf5af0ea939c32df1ed3dcb2ef99fe0797ba97521fa6f",
+  "output_sha256": "29d6ba384f1934f7a2d92d3cd654e4b6ad16605ca1ce6cda6e61519e150148cf",
+  "original_max_depth_mm": 9.651,
+  "new_max_depth_mm": 5,
+  "scale_factor": 0.5180810278727593,
+  "modified_column": "z_mm only; other depth-related fields remain original metadata",
+  "physical_safety": "untested; previous paper tear at 6mm"
+}

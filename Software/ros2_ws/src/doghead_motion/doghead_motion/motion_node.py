@@ -5,7 +5,7 @@ from rclpy.qos import QoSProfile, QoSReliabilityPolicy
 from std_msgs.msg import String
 
 from doghead_interfaces.msg import EndEffectorReference, McuJointSetpoint, DriverSessionState, McuState
-from doghead_motion.kinematics import DogheadKinematics, DEFAULT_JOINT_LIMITS
+from doghead_motion.kinematics import DogheadKinematics, DEFAULT_JOINT_LIMITS, DEFAULT_LINK_LENGTHS
 from doghead_motion.trajectory_generator import JointPvaTrajectoryGenerator
 from doghead_driver.safety_validator import is_sequence_newer
 
@@ -32,7 +32,7 @@ class DogheadMotionNode(Node):
         super().__init__('doghead_motion_node')
 
         # Parameters
-        self.declare_parameter('link_lengths', [0.20, 0.18, 0.10])
+        self.declare_parameter('link_lengths', list(DEFAULT_LINK_LENGTHS))
         self.declare_parameter('protocol_version', 1)
         self.declare_parameter('valid_for_ms', 250)
         self.declare_parameter('trajectory_rate_hz', 100.0)
@@ -62,16 +62,10 @@ class DogheadMotionNode(Node):
         self.kinematics = DogheadKinematics(link_lengths=link_lengths, limits=joint_limits)
         self.traj_gen = JointPvaTrajectoryGenerator()
 
-        import sys
-        import os
-        sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..')))
-        try:
-            from robot_constants import HOME_STANDBY_THETA1_DEG, HOME_STANDBY_THETA2_DEG, HOME_STANDBY_THETA3_DEG
-        except ImportError:
-            HOME_STANDBY_THETA1_DEG = 111.0
-            HOME_STANDBY_THETA2_DEG = 180.0
-            HOME_STANDBY_THETA3_DEG = 0.0
-            
+        from robot_constants import (
+            HOME_STANDBY_THETA1_DEG, HOME_STANDBY_THETA2_DEG, HOME_STANDBY_THETA3_DEG,
+        )
+
         # Start from the confirmed home pose from SSoT.
         # This is a safe fallback, never an optimistic endpoint cache.
         self.current_joint_pos = [

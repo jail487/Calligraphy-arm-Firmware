@@ -59,14 +59,29 @@ extern GPIO_TypeDef *GPIOB;
 extern GPIO_TypeDef *GPIOC;
 static inline uint32_t HAL_RCC_GetPCLK1Freq(void) { return 0U; }
 static inline uint32_t HAL_GetTick(void) { return 0U; }
+#ifdef MOTOR_DRIVER_HAL_TEST
+int HAL_TIM_PWM_Start(TIM_HandleTypeDef *htim, uint32_t channel);
+int HAL_TIM_PWM_Stop(TIM_HandleTypeDef *htim, uint32_t channel);
+void Motor_TestSetCompare(TIM_HandleTypeDef *htim, uint32_t channel, uint32_t value);
+#else
 static inline int HAL_TIM_PWM_Start(TIM_HandleTypeDef *htim, uint32_t channel) { (void)htim; (void)channel; return 0; }
 static inline int HAL_TIM_PWM_Stop(TIM_HandleTypeDef *htim, uint32_t channel) { (void)htim; (void)channel; return 0; }
+#endif
 static inline int HAL_TIM_Encoder_Start(TIM_HandleTypeDef *htim, uint32_t channel) { (void)htim; (void)channel; return 0; }
 static inline void HAL_TIM_GenerateEvent(TIM_HandleTypeDef *htim, uint32_t event) { (void)htim; (void)event; }
 static inline void HAL_GPIO_WritePin(GPIO_TypeDef *port, uint16_t pin, uint32_t state) { (void)port; (void)pin; (void)state; }
+#ifdef MOTOR_DRIVER_HAL_TEST
+#define __HAL_TIM_SET_COMPARE(htim, channel, value) Motor_TestSetCompare((htim), (channel), (value))
+#else
 #define __HAL_TIM_SET_COMPARE(htim, channel, value) ((void)((htim)->Compare = (value)))
+#endif
+#ifdef MOTOR_DRIVER_HAL_TEST
+#define __HAL_TIM_SET_PRESCALER(htim, value) ((void)((htim)->Instance->PSC = (value)))
+#define __HAL_TIM_SET_AUTORELOAD(htim, value) ((void)((htim)->AutoReload = (value), (htim)->Instance->ARR = (value)))
+#else
 #define __HAL_TIM_SET_PRESCALER(htim, value) ((void)(htim))
 #define __HAL_TIM_SET_AUTORELOAD(htim, value) ((void)((htim)->AutoReload = (value)))
+#endif
 #define __HAL_TIM_GET_COUNTER(htim) ((htim)->Counter)
 #define __HAL_TIM_GET_AUTORELOAD(htim) ((htim)->AutoReload)
 #define __HAL_TIM_SET_COUNTER(htim, value) ((void)((htim)->Counter = (value)))
@@ -123,6 +138,7 @@ typedef struct {
     // --- 機械參數 [新增] ---
     float gear_ratio;           // 減速比 (例如 50.0 代表 50:1 減速機)
     float encoder_ppr;          // 編碼器解析度 (Pulse Per Rev)，Nidec這兩顆通常是 100
+    float motor_pulses_per_rev;  // 頻率指令每馬達軸轉數的脈衝數
     bool inverted;              // 是否方向反向 (true 代表給正速朝反方向轉)
     bool encoder_inverted;      // 是否編碼器回授反向 (true 代表回授角度與速度取反)
 
@@ -145,6 +161,7 @@ typedef struct Motor_s {
     /* Joint/output-shaft RPM stored by Motor_SetSpeed(); NOT motor shaft RPM.
      * Gear ratio is applied once inside Impl_Freq13Pin_SetSpeed(). */
     int32_t current_rpm_cmd;    // 當前設定的關節轉速 (Joint RPM)
+    float current_joint_rpm_precise; // Fractional joint RPM for frequency-controlled motors
     bool is_enabled;            // 是否已啟動
 
     // --- 編碼器狀態 [新增] ---
@@ -184,6 +201,10 @@ void Motor_Init(Motor_t *motor);
  */
 void Motor_Update(Motor_t *motor);
 
+/** Return the shortest signed counter displacement across the timer rollover.
+ * The counter must advance less than half its range between samples. */
+int32_t Motor_EncoderCounterDelta(uint32_t current, uint32_t previous, uint32_t period);
+
 /**
  * @brief Return the cumulative quadrature count maintained by Motor_Update().
  * This is intentionally distinct from last_counter_val, which is only the
@@ -214,6 +235,10 @@ float Motor_ComputeVelocityRpmFromPulses(int64_t pulse_delta,
  * Converts joint RPM to motor shaft RPM via gear_ratio, applying gear ratio exactly once.
  */
 void Motor_SetSpeed(Motor_t *motor, int32_t rpm);
+void Motor_SetSpeedPrecise(Motor_t *motor, float rpm);
+
+/** Clamp a joint-space request using valid motor-shaft limits; invalid configuration stops. */
+int32_t Motor_ClampJointSpeed(int32_t rpm, int32_t max_motor_rpm, float gear_ratio);
 
 /**
  * @brief 取得輸出軸角度 (Output Shaft Angle)
@@ -224,7 +249,7 @@ float Motor_GetAngle(Motor_t *motor);
 
 /**
  * @brief 取得輸出軸轉速 (Output Shaft Velocity)
- * @return 轉速 (RPM)，已考慮減速比。
+ * @return 轉速 (RPM)，已考慮減速比；無效回授或空指標回傳 NaN。
  */
 float Motor_GetVelocity(Motor_t *motor);
 

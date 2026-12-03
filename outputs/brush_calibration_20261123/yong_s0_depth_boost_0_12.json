@@ -1,0 +1,11 @@
+{
+  "source": "outputs\\brush_calibration_20261123\\yong_s0_depth_boost_0_10.csv",
+  "source_sha256": "0d11f5746cce4761b01854d7a47d43e5e214925914a9f10386bf5a6947772488",
+  "output_sha256": "326bc8352306be4e741d00aff867703c396559d33b884653caa52d4ad8b28605",
+  "formula": "depth=1.2*boost_0_10_depth",
+  "range_mm": [
+    0,
+    12
+  ],
+  "note": "Exploratory 12mm candidate only; XY and stroke order preserved; z_mm only modified, other depth fields remain source metadata; not physically validated; paper previously tore at 6mm."
+}

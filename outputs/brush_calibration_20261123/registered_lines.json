@@ -1,0 +1,168 @@
+{
+  "paper_center_robot_mm": [
+    0,
+    200
+  ],
+  "paper_contact_axis_z_mm": -29,
+  "paper_x": "robot X increases to right",
+  "paper_y": "robot Y decreases downward",
+  "caveat": "Printed position is a reference only if paper origin and orientation are independently aligned and measured; do not fit landmarks to ink.",
+  "lines": [
+    {
+      "stroke": 1,
+      "depth_mm": 0,
+      "direction": "H+",
+      "center_paper_mm": [
+        -42,
+        -30
+      ],
+      "delta_paper_mm": [
+        16,
+        0
+      ]
+    },
+    {
+      "stroke": 2,
+      "depth_mm": 0,
+      "direction": "H-",
+      "center_paper_mm": [
+        -14,
+        -30
+      ],
+      "delta_paper_mm": [
+        -16,
+        0
+      ]
+    },
+    {
+      "stroke": 3,
+      "depth_mm": 0,
+      "direction": "V+",
+      "center_paper_mm": [
+        14,
+        -30
+      ],
+      "delta_paper_mm": [
+        0,
+        16
+      ]
+    },
+    {
+      "stroke": 4,
+      "depth_mm": 0,
+      "direction": "V-",
+      "center_paper_mm": [
+        42,
+        -30
+      ],
+      "delta_paper_mm": [
+        0,
+        -16
+      ]
+    },
+    {
+      "stroke": 5,
+      "depth_mm": 1,
+      "direction": "H+",
+      "center_paper_mm": [
+        -42,
+        0
+      ],
+      "delta_paper_mm": [
+        16,
+        0
+      ]
+    },
+    {
+      "stroke": 6,
+      "depth_mm": 1,
+      "direction": "H-",
+      "center_paper_mm": [
+        -14,
+        0
+      ],
+      "delta_paper_mm": [
+        -16,
+        0
+      ]
+    },
+    {
+      "stroke": 7,
+      "depth_mm": 1,
+      "direction": "V+",
+      "center_paper_mm": [
+        14,
+        0
+      ],
+      "delta_paper_mm": [
+        0,
+        16
+      ]
+    },
+    {
+      "stroke": 8,
+      "depth_mm": 1,
+      "direction": "V-",
+      "center_paper_mm": [
+        42,
+        0
+      ],
+      "delta_paper_mm": [
+        0,
+        -16
+      ]
+    },
+    {
+      "stroke": 9,
+      "depth_mm": 2,
+      "direction": "H+",
+      "center_paper_mm": [
+        -42,
+        30
+      ],
+      "delta_paper_mm": [
+        16,
+        0
+      ]
+    },
+    {
+      "stroke": 10,
+      "depth_mm": 2,
+      "direction": "H-",
+      "center_paper_mm": [
+        -14,
+        30
+      ],
+      "delta_paper_mm": [
+        -16,
+        0
+      ]
+    },
+    {
+      "stroke": 11,
+      "depth_mm": 2,
+      "direction": "V+",
+      "center_paper_mm": [
+        14,
+        30
+      ],
+      "delta_paper_mm": [
+        0,
+        16
+      ]
+    },
+    {
+      "stroke": 12,
+      "depth_mm": 2,
+      "direction": "V-",
+      "center_paper_mm": [
+        42,
+        30
+      ],
+      "delta_paper_mm": [
+        0,
+        -16
+      ]
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "source": "tmp\\rl_yong_s0_76513943.csv",
+  "sha256_source": "76513943291a27cea86cf5af0ea939c32df1ed3dcb2ef99fe0797ba97521fa6f",
+  "sha256_output": "eca1e847abef367529c0bd986dae76707d640a9cd0ba751db3e66d332c4b5a3f",
+  "formula": "depth_mm = 0.75 + 1.25 * original_depth_mm / 9.651",
+  "depth_range_mm": [
+    0.75,
+    2.0
+  ],
+  "contact_z_axis_mm": -29,
+  "change": "z_mm only; other depth-related source columns remain original metadata",
+  "purpose": "Explore more consistent contact with depth variation; no physical validation",
+  "original_untouched": true
+}

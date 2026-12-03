@@ -1,21 +1,12 @@
 import math
 from typing import Tuple, List, Optional, Dict
 
-import sys
-import os
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..')))
-try:
-    from robot_constants import (
-        LINK_R1_M, LINK_R2_M, LINK_R3_M, TOOL_OFFSET_FWD_M,
-        JOINT1_MIN_DEG, JOINT1_MAX_DEG,
-        JOINT2_MIN_DEG, JOINT2_MAX_DEG,
-        JOINT3_MIN_DEG, JOINT3_MAX_DEG
-    )
-except ImportError:
-    LINK_R1_M, LINK_R2_M, LINK_R3_M, TOOL_OFFSET_FWD_M = 0.1400, 0.1400, 0.0880, 0.0453
-    JOINT1_MIN_DEG, JOINT1_MAX_DEG = 0.0, 111.0
-    JOINT2_MIN_DEG, JOINT2_MAX_DEG = 110.0, 180.0
-    JOINT3_MIN_DEG, JOINT3_MAX_DEG = -90.0, 90.0
+from robot_constants import (
+    LINK_R1_M, LINK_R2_M, LINK_R3_M, TOOL_OFFSET_FWD_M,
+    JOINT1_MIN_DEG, JOINT1_MAX_DEG,
+    JOINT2_MIN_DEG, JOINT2_MAX_DEG,
+    JOINT3_MIN_DEG, JOINT3_MAX_DEG,
+)
 
 DEFAULT_LINK_LENGTHS = [LINK_R1_M, LINK_R2_M, LINK_R3_M, TOOL_OFFSET_FWD_M]
 
@@ -32,7 +23,7 @@ class DogheadKinematics:
     - R1: Shoulder Link (大臂長度)
     - R2: Forearm Link (小臂長度)
     - R3: End-Effector vertical offset (筆尖垂直下垂偏移，例如 88mm)
-    - R_tool_fwd: End-Effector forward horizontal offset (筆尖水平向前延伸偏移，例如 33.5mm)
+    - R_tool_fwd: End-Effector forward horizontal offset (筆尖水平向前延伸偏移，例如 45.3mm)
     - Joint 1 (theta1): Shoulder angle (大臂角度)
     - Joint 2 (theta2): Forearm crank angle (小臂拉桿角度)
     - Joint 3 (theta3): Base rotation angle (基座旋轉角)
@@ -86,6 +77,10 @@ class DogheadKinematics:
 
         # 1. Base rotation angle (Joint 3)
         q3 = math.atan2(y, x)
+        # atan2 wraps at 180 degrees; accept the equivalent angle when it
+        # falls inside the configured J3 range (currently 45 to 225 degrees).
+        if q3 < self.limits['q3_min'] and q3 + 2 * math.pi <= self.limits['q3_max']:
+            q3 += 2 * math.pi
 
         # 2. Planar distance & effective height (扣除末端向前延伸 tool offset)
         r = math.hypot(x, y)
@@ -93,6 +88,9 @@ class DogheadKinematics:
         z_eff = z + self.R3
         D_sq = r_arm * r_arm + z_eff * z_eff
         D = math.sqrt(D_sq)
+
+        if D <= 1e-12:
+            return False, (0.0, 0.0, 0.0), "Unreachable: singular link geometry"
 
         # 3. Workspace reachability check for the parallelogram link mechanism
         arm_max = self.R1 + self.R2

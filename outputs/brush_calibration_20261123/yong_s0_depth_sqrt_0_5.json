@@ -1,0 +1,12 @@
+{
+  "source": "tmp\\rl_yong_s0_76513943.csv",
+  "source_sha256": "76513943291a27cea86cf5af0ea939c32df1ed3dcb2ef99fe0797ba97521fa6f",
+  "output_sha256": "eb171606ba5c277406e8bf5ba1b6f0a42bb69b5a8f82ed35cbf9c1aa240730fc",
+  "formula": "depth=5*sqrt(original_depth/9.651)",
+  "range_mm": [
+    0,
+    5
+  ],
+  "note": "Changes relative depth ratios; preserves XY, stroke order, and depth ordering; other depth-related fields remain source metadata",
+  "physical_safety": "untested; prior paper tear at 6 mm"
+}

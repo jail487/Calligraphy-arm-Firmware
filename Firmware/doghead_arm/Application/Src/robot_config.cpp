@@ -14,13 +14,10 @@ RobotState_t robot_state = {0};
 // ==========================================================
 // 參數: (Kp, Ki, Kd, Kv_速度前饋, Ka_加速度前饋, max_rpm)
 // 註解說明：
-// 馬達未經減速機的 Spec 硬體最大轉速為 5000 RPM。
-// 現階段帶載 Bringup 測試統一綁定 BRINGUP_MAX_MOTOR_RPM (150 RPM) 以防止 PID 輸出超過安全檢查導致 INVALID_COMMAND 鎖死。
-// 未來測試穩定後，只需修改 robot_config.h 的 BRINGUP_MAX_MOTOR_RPM 宏至 5000.0f 即可解鎖規格全速。
-// 依據三軸空間立體 Benchmark 最佳冠軍參數 (總分 88.3 分，跟隨誤差 < 0.8°，穩態誤差 0.01°，Ka=0 消除超調衝擊)
-PositionController joint1_pid(8.3f, 0.32f, 0.026f, 1.20f, 0.00f, BRINGUP_MAX_MOTOR_RPM);
-PositionController joint2_pid(5.8f, 0.22f, 0.026f, 1.20f, 0.00f, BRINGUP_MAX_MOTOR_RPM);
-PositionController joint3_pid(7.5f, 0.25f, 0.025f, 1.00f, 0.00f, BRINGUP_MAX_MOTOR_RPM);
+// PositionController output is joint RPM; motor rating is divided by the axis gear ratio.
+PositionController joint1_pid(8.3f, 0.32f, 0.026f, 1.20f, 0.00f, JOINT_MAX_RPM_AXIS1);
+PositionController joint2_pid(5.8f, 0.22f, 0.026f, 1.20f, 0.00f, JOINT_MAX_RPM_AXIS2);
+PositionController joint3_pid(7.5f, 0.25f, 0.025f, 1.00f, 0.00f, JOINT_MAX_RPM_AXIS3);
 
 // ==========================================================
 // API 實作

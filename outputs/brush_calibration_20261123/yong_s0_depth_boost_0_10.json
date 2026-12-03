@@ -1,0 +1,12 @@
+{
+  "source": "outputs\\brush_calibration_20261123\\yong_s0_depth_boost_0_8.csv",
+  "source_sha256": "f2a35ca142a54f43bcc50c8295d8fed872a99389fd998027bf131d0c91db4bd5",
+  "output_sha256": "0d11f5746cce4761b01854d7a47d43e5e214925914a9f10386bf5a6947772488",
+  "formula": "depth=1.25*boost_0_8_depth",
+  "range_mm": [
+    0,
+    10
+  ],
+  "note": "XY and stroke order unchanged; depth shape preserved from boosted mapping; depth fields other than z_mm remain original metadata",
+  "status": "offline candidate, not yet physically verified"
+}

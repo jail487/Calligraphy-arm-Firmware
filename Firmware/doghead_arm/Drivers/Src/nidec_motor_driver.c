@@ -69,8 +69,9 @@ float Motor_ComputeVelocityRpmFromPulses(int64_t pulse_delta,
 // ==========================================================
 // 類型 1: 13-Pin 馬達實作 (頻率控制)
 // ==========================================================
-static void Impl_Freq13Pin_SetSpeed(Motor_t *self, int32_t target_rpm) {
-  if (target_rpm == 0) {
+static void Impl_Freq13Pin_SetSpeedPrecise(Motor_t *self, float target_rpm) {
+  if (!isfinite(target_rpm) || target_rpm == 0 || !isfinite(self->config.motor_pulses_per_rev) ||
+      self->config.motor_pulses_per_rev <= 0.0f) {
     __HAL_TIM_SET_COMPARE(self->config.htim_pwm, self->config.tim_channel, 0);
     HAL_TIM_PWM_Stop(self->config.htim_pwm, self->config.tim_channel);
     return;
@@ -84,14 +85,20 @@ static void Impl_Freq13Pin_SetSpeed(Motor_t *self, int32_t target_rpm) {
   HAL_GPIO_WritePin(self->config.dir_port, self->config.dir_pin,
                     cw ? GPIO_PIN_RESET : GPIO_PIN_SET);
 
-  uint32_t abs_rpm = (uint32_t)(target_rpm >= 0 ? target_rpm : -target_rpm);
+  float abs_rpm = fabsf(target_rpm);
   float gear_ratio = (self->config.gear_ratio > 0.0f) ? self->config.gear_ratio : 1.0f;
-  float ppr = 400.0f; // MOTOR_PULSES_PER_REV
-  uint32_t target_freq = (uint32_t)Joint_RPM_To_Command_Freq_Hz((float)abs_rpm, gear_ratio, ppr);
+  float ppr = self->config.motor_pulses_per_rev;
+  uint32_t timer_clk = Get_Timer_Input_Clock(self->config.htim_pwm);
+  float frequency = Joint_RPM_To_Command_Freq_Hz((float)abs_rpm, gear_ratio, ppr);
+  if (!isfinite(frequency) || frequency <= 0.0f || frequency > (float)timer_clk / 2.0f) {
+    __HAL_TIM_SET_COMPARE(self->config.htim_pwm, self->config.tim_channel, 0);
+    HAL_TIM_PWM_Stop(self->config.htim_pwm, self->config.tim_channel);
+    return;
+  }
+  uint32_t target_freq = (uint32_t)frequency;
   if (target_freq < 100)
     target_freq = 100;
 
-  uint32_t timer_clk = Get_Timer_Input_Clock(self->config.htim_pwm);
   uint32_t target_arr_full = timer_clk / target_freq;
   uint32_t psc = 0;
 
@@ -112,6 +119,10 @@ static void Impl_Freq13Pin_SetSpeed(Motor_t *self, int32_t target_rpm) {
   HAL_TIM_PWM_Start(self->config.htim_pwm, self->config.tim_channel);
 }
 
+static void Impl_Freq13Pin_SetSpeed(Motor_t *self, int32_t target_rpm) {
+  Impl_Freq13Pin_SetSpeedPrecise(self, (float)target_rpm);
+}
+
 static void Impl_Freq13Pin_SetEnable(Motor_t *self, bool enable) {
   // START Pin: High = Enable (若啟用腳位存在才寫入)
   if (self->config.enable_port != NULL) {
@@ -119,9 +130,9 @@ static void Impl_Freq13Pin_SetEnable(Motor_t *self, bool enable) {
                       enable ? GPIO_PIN_SET : GPIO_PIN_RESET);
   }
 
-  if (enable) {
-    HAL_TIM_PWM_Start(self->config.htim_pwm, self->config.tim_channel);
-  } else {
+  // A zero-speed enable must not start a channel with a stale compare value.
+  // The nonzero-speed operation starts PWM after programming ARR/CCR.
+  if (!enable) {
     HAL_TIM_PWM_Stop(self->config.htim_pwm, self->config.tim_channel);
   }
 }
@@ -179,6 +190,7 @@ void Motor_Init(Motor_t *motor) {
 
   motor->is_enabled = false;
   motor->current_rpm_cmd = 0;
+  motor->current_joint_rpm_precise = 0.0f;
 
   if (motor->config.htim_pwm != NULL) {
     if (motor->type == MOTOR_TYPE_FREQ_13PIN) {
@@ -233,10 +245,22 @@ void Motor_Init(Motor_t *motor) {
   }
 }
 
+int32_t Motor_EncoderCounterDelta(uint32_t current, uint32_t previous, uint32_t period) {
+  // Widen before subtraction and before adding one: TIM5's period is
+  // UINT32_MAX, whose modulus cannot be represented in a 32-bit type.
+  const int64_t modulus = (int64_t)period + 1;
+  int64_t delta = (int64_t)current - (int64_t)previous;
+  // An exact half-range transition is ambiguous; use the negative direction.
+  if (delta * 2 >= modulus) {
+    delta -= modulus;
+  } else if (delta * 2 < -modulus) {
+    delta += modulus;
+  }
+  return (int32_t)delta;
+}
+
 void Motor_Update(Motor_t *motor) {
   if (motor == NULL) return;
-  if (motor->config.htim_encoder == NULL)
-    return;
 
   // Safety can transition between two 1 kHz iterations.  Force the physical
   // output low here as well, so an old PWM compare value cannot remain active
@@ -244,6 +268,7 @@ void Motor_Update(Motor_t *motor) {
   if (!Motor_PhysicalOutputPermitted() && motor->is_enabled) {
     motor->is_enabled = false;
     motor->current_rpm_cmd = 0;
+    motor->current_joint_rpm_precise = 0.0f;
     motor->current_duty_cycle = 0.0f;
     if (motor->config.htim_pwm != NULL) {
       __HAL_TIM_SET_COMPARE(motor->config.htim_pwm, motor->config.tim_channel, 0U);
@@ -256,17 +281,25 @@ void Motor_Update(Motor_t *motor) {
     }
   }
 
+  // A missing encoder or invalid scaling must not look like a stationary
+  // joint. Keep invalid feedback visible to the MCU motion guard. A valid
+  // configuration with dt == 0 is normal and is handled below by waiting.
+  const float encoder_ppr = motor->config.encoder_ppr;
+  const float gear_ratio = motor->config.gear_ratio;
+  const float pulses_per_output_rev = encoder_ppr * 4.0f * gear_ratio;
+  if (motor->config.htim_encoder == NULL || !isfinite(encoder_ppr) ||
+      encoder_ppr <= 0.0f || !isfinite(gear_ratio) || gear_ratio <= 0.0f ||
+      !isfinite(pulses_per_output_rev) || pulses_per_output_rev <= 0.0f) {
+    motor->raw_velocity_rpm = NAN;
+    motor->measured_velocity_rpm = NAN;
+    return;
+  }
+
   uint32_t current_cnt = __HAL_TIM_GET_COUNTER(motor->config.htim_encoder);
   uint32_t period =
       __HAL_TIM_GET_AUTORELOAD(motor->config.htim_encoder);
 
-  int32_t delta = (int32_t)current_cnt - (int32_t)motor->last_counter_val;
-
-  if (delta > (int32_t)(period / 2)) {
-    delta -= (period + 1);
-  } else if (delta < -(int32_t)(period / 2)) {
-    delta += (period + 1);
-  }
+  int32_t delta = Motor_EncoderCounterDelta(current_cnt, motor->last_counter_val, period);
 
   motor->total_pulse_count += delta;
   motor->last_counter_val = current_cnt;
@@ -276,6 +309,14 @@ void Motor_Update(Motor_t *motor) {
 
   if (dt >= MOTOR_VELOCITY_UPDATE_INTERVAL_S) {
     int64_t pulse_delta = motor->total_pulse_count - motor->prev_pulse_count;
+    // The pure conversion helper retains its documented zero-on-error
+    // contract; detect an overflowing live estimate before calling it.
+    const float candidate_rpm = ((float)pulse_delta / pulses_per_output_rev / dt) * 60.0f;
+    if (!isfinite(candidate_rpm)) {
+      motor->raw_velocity_rpm = NAN;
+      motor->measured_velocity_rpm = NAN;
+      return;
+    }
     float raw_rpm = Motor_ComputeVelocityRpmFromPulses(
         pulse_delta, dt, motor->config.encoder_ppr, motor->config.gear_ratio);
 
@@ -378,7 +419,7 @@ void Motor_SetAngleOffset(Motor_t *motor, float offset_deg) {
 
 float Motor_GetVelocity(Motor_t *motor) {
   if (motor == NULL || !isfinite(motor->measured_velocity_rpm)) {
-    return 0.0f;
+    return NAN;
   }
   if (motor->config.encoder_inverted) {
     return -motor->measured_velocity_rpm;
@@ -388,12 +429,23 @@ float Motor_GetVelocity(Motor_t *motor) {
 
 float Motor_GetRawVelocity(Motor_t *motor) {
   if (motor == NULL || !isfinite(motor->raw_velocity_rpm)) {
-    return 0.0f;
+    return NAN;
   }
   if (motor->config.encoder_inverted) {
     return -motor->raw_velocity_rpm;
   }
   return motor->raw_velocity_rpm;
+}
+
+int32_t Motor_ClampJointSpeed(int32_t rpm, int32_t max_motor_rpm, float gear_ratio) {
+  if (max_motor_rpm <= 0 || !isfinite(gear_ratio) || gear_ratio <= 0.0f) {
+    return 0;
+  }
+  const float max_joint_rpm = (float)max_motor_rpm / gear_ratio;
+  if (fabsf((float)rpm) > max_joint_rpm) {
+    return (rpm >= 0) ? (int32_t)max_joint_rpm : -(int32_t)max_joint_rpm;
+  }
+  return rpm;
 }
 
 void Motor_SetSpeed(Motor_t *motor, int32_t rpm) {
@@ -407,14 +459,9 @@ void Motor_SetSpeed(Motor_t *motor, int32_t rpm) {
   }
 #endif
 
-  float gear_ratio = (motor->config.gear_ratio > 0.0f) ? motor->config.gear_ratio : 1.0f;
-  if (motor->config.max_rpm > 0) {
-    float max_joint_rpm = (float)motor->config.max_rpm / gear_ratio;
-    if (fabsf((float)rpm) > max_joint_rpm) {
-      rpm = (rpm >= 0) ? (int32_t)max_joint_rpm : -(int32_t)max_joint_rpm;
-    }
-  }
+  rpm = Motor_ClampJointSpeed(rpm, motor->config.max_rpm, motor->config.gear_ratio);
   motor->current_rpm_cmd = rpm;
+  motor->current_joint_rpm_precise = (float)rpm;
 
 #if (ACTUATOR_HARDWARE_OUTPUT_ENABLED != 0)
   if (motor->is_enabled && motor->ops && motor->ops->set_speed) {
@@ -424,6 +471,32 @@ void Motor_SetSpeed(Motor_t *motor, int32_t rpm) {
   if (motor->ops && motor->ops->set_speed) {
     motor->ops->set_speed(motor, 0);
   }
+#endif
+}
+
+void Motor_SetSpeedPrecise(Motor_t *motor, float rpm) {
+  if (motor == NULL) return;
+  if (!isfinite(rpm) || !isfinite(motor->config.gear_ratio) ||
+      motor->config.gear_ratio <= 0.0f || motor->config.max_rpm <= 0) rpm = 0.0f;
+#if (ACTUATOR_HARDWARE_OUTPUT_ENABLED == 0)
+  rpm = 0.0f;
+#else
+  if (rpm != 0.0f && !Motor_PhysicalOutputPermitted()) rpm = 0.0f;
+#endif
+  const float max_joint = (isfinite(motor->config.gear_ratio) && motor->config.gear_ratio > 0.0f && motor->config.max_rpm > 0) ?
+      (float)motor->config.max_rpm / motor->config.gear_ratio : 0.0f;
+  if (rpm > max_joint) rpm = max_joint;
+  if (rpm < -max_joint) rpm = -max_joint;
+  if (motor->type != MOTOR_TYPE_FREQ_13PIN) {
+    Motor_SetSpeed(motor, (int32_t)rpm);
+    return;
+  }
+  motor->current_joint_rpm_precise = rpm;
+  motor->current_rpm_cmd = (int32_t)rpm; // Legacy integer diagnostics only.
+#if (ACTUATOR_HARDWARE_OUTPUT_ENABLED != 0)
+  if (motor->is_enabled) Impl_Freq13Pin_SetSpeedPrecise(motor, rpm);
+#else
+  Impl_Freq13Pin_SetSpeedPrecise(motor, 0.0f);
 #endif
 }
 
@@ -441,17 +514,26 @@ void Motor_Start(Motor_t *motor) {
     }
     return;
   }
+  if (motor->is_enabled) {
+    return;
+  }
+  // Before enabling, force a frequency-output channel inactive even if a
+  // prior hardware compare value survived a stop or peripheral reset.
+  if (motor->type == MOTOR_TYPE_FREQ_13PIN && motor->ops && motor->ops->set_speed) {
+    motor->ops->set_speed(motor, 0);
+  }
   motor->is_enabled = true;
   if (motor->ops && motor->ops->set_enable) {
     motor->ops->set_enable(motor, true);
   }
-  Motor_SetSpeed(motor, motor->current_rpm_cmd);
+  Motor_SetSpeedPrecise(motor, motor->current_joint_rpm_precise);
 #else
   motor->is_enabled = false;
   if (motor->ops && motor->ops->set_enable) {
     motor->ops->set_enable(motor, false);
   }
   motor->current_rpm_cmd = 0;
+  motor->current_joint_rpm_precise = 0.0f;
   if (motor->ops && motor->ops->set_speed) {
     motor->ops->set_speed(motor, 0);
   }
@@ -477,6 +559,11 @@ void Motor_Stop(Motor_t *motor) {
 #endif
   motor->is_enabled = false;
   Motor_SetSpeed(motor, 0);
+  // Motor_SetSpeed stores zero while disabled but does not call hardware ops.
+  // Explicitly clear the frequency channel's compare register before disable.
+  if (motor->type == MOTOR_TYPE_FREQ_13PIN && motor->ops && motor->ops->set_speed) {
+    motor->ops->set_speed(motor, 0);
+  }
   if (motor->ops && motor->ops->set_enable) {
     motor->ops->set_enable(motor, false);
   }

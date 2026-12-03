@@ -10,14 +10,17 @@
 extern "C" {
 #endif
 
-// Master Actuator Hardware Output Enable switch. Default IS 0 (DISABLED)
-// so no default configuration can start a motor.
-#ifndef ACTUATOR_HARDWARE_OUTPUT_ENABLED
-#ifdef HOST_TEST
-#define ACTUATOR_HARDWARE_OUTPUT_ENABLED 0
-#else
-#define ACTUATOR_HARDWARE_OUTPUT_ENABLED 1
+// Direct velocity and debugger live-test outputs bypass position-control
+// tracking and directional limits. Keep them disabled until independently
+// validated with the actual hardware. Disabling a test remains a safe stop.
+#ifndef MOTOR_VELOCITY_TEST_ENABLED
+#define MOTOR_VELOCITY_TEST_ENABLED 0
 #endif
+
+// Normal firmware controls the physical motors, including startup homing.
+// Builds for simulation or unpowered diagnostics may explicitly override this.
+#ifndef ACTUATOR_HARDWARE_OUTPUT_ENABLED
+#define ACTUATOR_HARDWARE_OUTPUT_ENABLED 1
 #endif
 
 #ifdef __cplusplus

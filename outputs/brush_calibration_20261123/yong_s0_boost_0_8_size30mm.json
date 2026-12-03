@@ -1,0 +1,12 @@
+{
+  "source": "outputs\\brush_calibration_20261123\\yong_s0_boost_0_10_size30mm.csv",
+  "source_sha256": "dd488af03203d007908d448db3138af2fd31d4bda6c4dd23fea83a4c22ad730d",
+  "output_sha256": "1e1557596565dfbbf1913dd05c656b026adb19a17fd6dea7809e02955388a1ab",
+  "formula": "z_mm_new = z_mm_source * 0.8",
+  "z_range_mm": [
+    -8,
+    0
+  ],
+  "xy_and_order": "unchanged",
+  "note": "pixel and other fields retain original metadata"
+}
